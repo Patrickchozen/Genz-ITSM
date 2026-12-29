@@ -200,6 +200,25 @@ def tenant_options():
   legacy=c.execute('SELECT t.id,t.name,COALESCE(o.display_name,t.name) label FROM tenants t LEFT JOIN organization_settings o ON o.tenant_id=t.id ORDER BY label').fetchall()
  return options([(r['name'],r['label']) for r in legacy if tenant_active(r['id'])])
 
+PLAN_LIMITS={'Demo':(5,50),'Trial':(10,100),'Starter':(25,500),'Business':(100,2000),'Enterprise':(None,None)}
+def tenant_plan(tid):
+ c=None
+ try:
+  c=registry_conn();r=c.execute('SELECT plan FROM tenants WHERE id=?',(tid,)).fetchone()
+ except DB_ERRORS:r=None
+ finally:
+  if c:
+   try:c.close()
+   except Exception:pass
+ return r['plan'] if r and r['plan'] in PLAN_LIMITS else None
+def plan_limit_message(c,tid,kind,additional=0):
+ plan=tenant_plan(tid)
+ if not plan:return None
+ lim=PLAN_LIMITS[plan][0 if kind=='users' else 1]
+ if lim is None:return None
+ n=c.execute('SELECT count(*) FROM users WHERE tenant_id=? AND active=1',(tid,)).fetchone()[0] if kind=='users' else c.execute('SELECT count(*) FROM assets WHERE tenant_id=?',(tid,)).fetchone()[0]
+ if n+additional>=lim:return f'Your {plan} plan limit of {lim} {kind} has been reached ({n} in use). Contact your administrator to upgrade.'
+ return None
 def init(seed_demo=True):
  if PG_MODE:
   init_registry()
@@ -578,10 +597,16 @@ class H(BaseHTTPRequestHandler):
     if q.get('priority',[''])[0] in ['Low','Medium','High','Critical']:sql+=' AND t.priority=?';args.append(q['priority'][0])
     if q.get('category',[''])[0] in ['Offboarding']:sql+=' AND t.category=?';args.append(q['category'][0])
     if term:sql+=' AND (t.title LIKE ? OR t.description LIKE ?)';args.extend(['%'+term+'%']*2)
-    rows=c.execute(sql+' ORDER BY t.id DESC LIMIT 250',args).fetchall()
+    page_num=max(1,min(100000,int(q.get('page',['1'])[0]) if q.get('page',['1'])[0].isdigit() else 1))
+    total=c.execute('SELECT count(*) FROM ('+sql+')',args).fetchone()[0]
+    page_count=max(1,(total+49)//50);page_num=min(page_num,page_count)
+    rows=c.execute(sql+' ORDER BY t.id DESC LIMIT 50 OFFSET ?',args+[50*(page_num-1)]).fetchall()
+    _qp=urllib.parse.urlencode([(k,v) for k,v in [('q',term),('status',status),('priority',q.get('priority',[''])[0]),('category',q.get('category',[''])[0])] if v])
+    _base='/tickets?'+(_qp+'&' if _qp else '')
+    nav=f'<p>Page {page_num} of {page_count} ({total} tickets) '+((f'<a href="{_base}page={page_num-1}">Previous</a>') if page_num>1 else 'Previous')+' | '+((f'<a href="{_base}page={page_num+1}">Next</a>') if page_num<page_count else 'Next')+'</p>'
     search='<form class="card" method="get"><label>Search tickets</label><input name="q" value="'+esc(term)+'" placeholder="Title or description"><label>Status</label><select name="status">'+options([('','All'),('Open','Open (all active)')]+[(x,x) for x in ['New','In Progress','Pending','Resolved','Closed']],status)+'</select><p><button>Filter</button> <a href="/tickets">Clear</a></p></form>'
     body=search+'<p><a class="btn" href="/tickets/new">New ticket</a></p><div class="card"><table><tr><th>ID</th><th>Title</th><th>Priority</th><th>Status</th><th>Assigned</th><th>SLA</th></tr>'+''.join(f'<tr><td><a href="/tickets/{r["id"]}">#{r["id"]}</a></td><td>{esc(r["title"])}</td><td>{esc(r["priority"])}</td><td>{esc(r["status"])}</td><td>{esc(r["assignee"] or "Unassigned")}</td><td>{"Overdue" if r["due_at"]<now() and r["status"] not in ("Closed","Resolved") else "Within target"}</td></tr>' for r in rows)+'</table></div>'
-    return self.page('Tickets',body,u)
+    body+=nav;return self.page('Tickets',body,u)
    if path.path.startswith('/tickets/') and path.path.split('/')[-1].isdigit():
     id=int(path.path.split('/')[-1]);r=c.execute('SELECT * FROM tickets WHERE id=? AND tenant_id=?',(id,t)).fetchone()
     if not r or (role=='requester' and r['requester_id']!=u['id']):return self.send('Not found',404)
@@ -660,12 +685,16 @@ class H(BaseHTTPRequestHandler):
       body+='<form method="post" action="/serial-corrections/decide">'+self.token()+'<input type="hidden" name="id" value="'+str(r['id'])+'"><label>Decision reason</label><input name="reason" maxlength="500"><button name="decision" value="Approved">Approve</button> <button name="decision" value="Rejected">Reject</button></form>'
     return self.page('Serial Correction Approvals',body+'</div>',u)
    if path.path=='/assets':
-    rows=c.execute('SELECT * FROM assets WHERE tenant_id=? ORDER BY id DESC',(t,)).fetchall()
+    page_num=max(1,min(100000,int(q.get('page',['1'])[0]) if q.get('page',['1'])[0].isdigit() else 1))
+    total=c.execute('SELECT count(*) FROM assets WHERE tenant_id=?',(t,)).fetchone()[0]
+    page_count=max(1,(total+49)//50);page_num=min(page_num,page_count)
+    rows=c.execute('SELECT * FROM assets WHERE tenant_id=? ORDER BY id DESC LIMIT 50 OFFSET ?',(t,50*(page_num-1))).fetchall()
+    nav=f'<p>Page {page_num} of {page_count} ({total} assets) '+((f'<a href="/assets?page={page_num-1}">Previous</a>') if page_num>1 else 'Previous')+' | '+((f'<a href="/assets?page={page_num+1}">Next</a>') if page_num<page_count else 'Next')+'</p>'
     body='<div class="card"><table><tr><th>Asset Tag</th><th>Name</th><th>Type</th><th>Location</th><th>Status</th><th>Condition</th></tr>'+''.join(f'<tr><td><a href="/assets/{a["id"]}">{esc(a["tag"])}</a></td><td>{esc(a["name"])}</td><td>{esc(a["kind"])}</td><td>{esc(a["location"])}</td><td>{esc(a["status"])}</td><td>{esc(a["condition"] or "Not recorded")}</td></tr>' for a in rows)+'</table></div>'
     if role!='requester':
      kinds=c.execute('SELECT name FROM asset_types WHERE tenant_id=? ORDER BY name',(t,)).fetchall();locs=c.execute('SELECT name FROM asset_locations WHERE tenant_id=? ORDER BY name',(t,)).fetchall()
      body+='<div class="card"><h2>Register asset</h2><form method="post" action="/assets">'+self.token()+'<label>Asset tag</label><input name="tag" required maxlength="40"><label>Name</label><input name="name" required maxlength="160"><label>Serial number</label><input name="serial_number" maxlength="100"><label>Type</label><select name="kind">'+options([(x['name'],x['name']) for x in kinds])+'</select><label>Location</label><select name="location">'+options([(x['name'],x['name']) for x in locs])+'</select><label>Condition</label><select name="condition">'+options([(x,x) for x in ['New','Good','Fair','Poor']])+'</select><p><button>Add asset</button></p></form></div>'
-    return self.page('IT assets',body,u)
+    body+=nav;return self.page('IT assets',body,u)
    if path.path.startswith('/assets/') and path.path.split('/')[-1].isdigit():
     aid=int(path.path.split('/')[-1]);a=c.execute('SELECT * FROM assets WHERE id=? AND tenant_id=?',(aid,t)).fetchone()
     if not a:return self.send('Not found',404)
@@ -918,6 +947,8 @@ class H(BaseHTTPRequestHandler):
      if serial:seen_serials.add(serial_key)
      seen.add(tag);valid.append((tag,name,kind,loc,condition,serial))
     if errors:return self.page('Import validation errors','<div class="card">'+''.join('<p>'+esc(x)+'</p>' for x in errors)+'</div>',u)
+    _lm=plan_limit_message(c,t,'assets',len(valid))
+    if _lm:return self.page('Import blocked','<div class="card"><p class="err">'+esc(_lm)+'</p></div>',u)
     setting=c.execute('SELECT approval_required FROM organization_settings WHERE tenant_id=?',(t,)).fetchone();pending=bool(setting and setting['approval_required'])
     for tag,name,kind,loc,condition,serial in valid:
      aid=c.execute('INSERT INTO assets(tenant_id,tag,name,kind,location,condition,serial_number,status,created_by) VALUES(?,?,?,?,?,?,?,?,?)',(t,tag,name,kind,loc,condition,serial,'Pending Approval' if pending else 'Available',u['id'])).lastrowid
@@ -1029,6 +1060,8 @@ class H(BaseHTTPRequestHandler):
    if path=='/users' and role=='admin':
     username=f.get('username','').strip()[:50];pw=f.get('password','');newrole=f.get('role')
     if not username or len(pw)<12 or newrole not in ('admin','agent','requester'):return self.send('Invalid user fields',400)
+    _lm=plan_limit_message(c,t,'users')
+    if _lm:return self.send(_lm,403)
     try:id=c.execute('INSERT INTO users(tenant_id,username,role,password) VALUES(?,?,?,?)',(t,username,newrole,hashpw(pw))).lastrowid
     except INTEGRITY_ERRORS:return self.send('Username already exists',409)
     registry_sync_member(t,username,id,newrole,1)
@@ -1075,6 +1108,8 @@ class H(BaseHTTPRequestHandler):
    if path=='/assets' and role!='requester':
     tag=f.get('tag','').strip()[:40];name=f.get('name','').strip()[:160]
     if not tag or not name:return self.send('Tag and name required',400)
+    _lm=plan_limit_message(c,t,'assets')
+    if _lm:return self.send(_lm,403)
     try:
      setting=c.execute('SELECT approval_required FROM organization_settings WHERE tenant_id=?',(t,)).fetchone()
      pending=bool(setting and setting['approval_required'])

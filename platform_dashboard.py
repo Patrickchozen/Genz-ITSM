@@ -87,7 +87,7 @@ class H(BaseHTTPRequestHandler):
 
   body+='<div class="card"><h2>Organizations and subscriptions</h2><div class="scroll"><table><tr><th>Organization</th><th>Industry</th><th>Plan</th><th>Renewal</th><th>Users</th><th>Assets</th><th>Tickets</th><th>Manage</th></tr>'
   for r in shown:
-   body+='<tr><td>'+esc(r['display_name'] or r['name'])+'<div class="hint">'+esc(r['name'])+' | '+('Accessible' if app.tenant_active(r['id']) else 'Restricted')+'</div></td><td>'+esc(r['industry'])+'</td><td>'+esc(r['plan'])+'</td><td>'+esc(r['renewal_date'] or 'No expiry')+'</td><td>'+str(r['users'])+'</td><td>'+str(r['assets'])+'</td><td>'+str(r['tickets'])+'</td><td><form method="post" action="/update">'+self.csrf()+'<input type="hidden" name="id" value="'+str(r['id'])+'"><select name="plan">'+''.join('<option '+('selected' if r['plan']==v else '')+'>'+v+'</option>' for v in ['Demo','Trial','Starter','Business','Enterprise'])+'</select><select name="status">'+''.join('<option '+('selected' if r['status']==v else '')+'>'+v+'</option>' for v in ['active','suspended'])+'</select><input type="date" name="renewal_date" value="'+esc(r['renewal_date'])+'"><button>Save</button></form></td></tr>'
+   body+='<tr><td>'+esc(r['display_name'] or r['name'])+'<div class="hint">'+esc(r['name'])+' | '+('Accessible' if app.tenant_active(r['id']) else 'Restricted')+'</div></td><td>'+esc(r['industry'])+'</td><td>'+esc(r['plan'])+'</td><td>'+esc(r['renewal_date'] or 'No expiry')+'</td><td>'+str(r['users'])+'</td><td>'+str(r['assets'])+'</td><td>'+str(r['tickets'])+'</td><td><form method="post" action="/update">'+self.csrf()+'<input type="hidden" name="id" value="'+str(r['id'])+'"><select name="plan">'+''.join('<option '+('selected' if r['plan']==v else '')+'>'+v+'</option>' for v in ['Demo','Trial','Starter','Business','Enterprise'])+'</select><select name="status">'+''.join('<option '+('selected' if r['status']==v else '')+'>'+v+'</option>' for v in ['active','suspended'])+'</select><input type="date" name="renewal_date" value="'+esc(r['renewal_date'])+'"><button>Save</button></form><form method="post" action="/resend-invite">'+self.csrf()+'<input type="hidden" name="id" value="'+str(r['id'])+'"><button>Resend invite</button></form></td></tr>'
   body+='</table></div></div><div class="card"><h2>Onboard a new organization</h2><p class="hint">Creates a disabled tenant administrator and sends a single-use 24-hour invitation when SMTP is configured. Otherwise onboarding stops with a delivery error.</p><form method="post" action="/create">'+self.csrf()+'<div class="grid">'
   for key,label,typ in [('code','Unique tenant code','text'),('name','Organization name','text'),('email','Administrator email','email'),('admin','Administrator username','text')]:body+='<label>'+label+'<input name="'+key+'" type="'+typ+'" maxlength="120" required></label>'
   body+='</div><div class="grid"><label>Industry template<select name="industry">'+''.join('<option>'+esc(v)+'</option>' for v in TEMPLATES)+'</select></label><label>Plan<select name="plan">'+''.join('<option>'+v+'</option>' for v in ['Trial','Starter','Business','Enterprise'])+'</select></label><label>Subscription expiry date<input type="date" name="renewal_date" required></label></div><p><button>Create and invite administrator</button></p></form></div>'
@@ -151,6 +151,25 @@ class H(BaseHTTPRequestHandler):
         tc.execute('INSERT OR IGNORE INTO tenant_subscriptions(tenant_id,plan,status,created_at) VALUES(?,?,?,?)',(tid,plan,status,app.now()))
         tc.execute('UPDATE tenant_subscriptions SET plan=?,status=?,renewal_date=? WHERE tenant_id=?',(plan,status,expiry or None,tid))
         tc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'subscription_updated',plan+' / '+status+' / '+expiry,app.now()))
+    elif path=='/resend-invite':
+       tid=int(f.get('id','0'))
+       with app.registry_conn() as rc:trow=rc.execute('SELECT contact_email FROM tenants WHERE id=?',(tid,)).fetchone()
+       if not trow or not trow['contact_email']:return self.send('Tenant not found or no contact email',404)
+       email=trow['contact_email']
+       base=os.environ.get('GENZ_PUBLIC_BASE_URL','').rstrip('/')
+       if not (base.startswith('https://') or base.startswith('http://127.0.0.1:') or base.startswith('http://localhost:')):return self.send('Configure GENZ_PUBLIC_BASE_URL first',400)
+       if not os.environ.get('GENZ_SMTP_HOST') or not os.environ.get('GENZ_SMTP_FROM'):return self.send('SMTP must be configured before sending invitations',400)
+       _tp=app.tenant_db_path(tid)
+       if not _tp:return self.send('Tenant database not found',404)
+       token=secrets.token_urlsafe(32);digest=hashlib.sha256(token.encode()).hexdigest()
+       with app.conn(_tp) as c:
+        adm=c.execute("SELECT id,username FROM users WHERE tenant_id=? AND role='admin' AND active=0 ORDER BY id LIMIT 1",(tid,)).fetchone()
+        if not adm:return self.send('No pending administrator invitation to resend',400)
+        c.execute('UPDATE tenant_invitations SET used_at=? WHERE tenant_id=? AND user_id=? AND used_at IS NULL',(int(time.time()),tid,adm['id']))
+        c.execute('INSERT INTO tenant_invitations(tenant_id,user_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)',(tid,adm['id'],digest,int(time.time())+86400,app.now()))
+       try:invite_email(email,base+'/tenant-activate?token='+urllib.parse.quote(token))
+       except Exception:return self.send('Invitation email delivery failed. Configure SMTP and try resending again.',502)
+       with app.registry_conn() as rc:rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'invitation_resent',email,app.now()))
     else:return self.send('Not found',404)
   except (INTEGRITY_ERRORS,ValueError):return self.send('Duplicate tenant or invalid details',409)
   return self.redirect('/')
