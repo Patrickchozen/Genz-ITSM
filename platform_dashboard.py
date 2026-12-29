@@ -11,6 +11,27 @@ def secure_cookie():return '; Secure' if os.environ.get('GENZ_SECURE_COOKIES')==
 def login_throttled(key):
  hits=[t for t in LOGIN_FAILS.get(key,[]) if t>time.time()-300];LOGIN_FAILS[key]=hits;return len(hits)>=5
 def login_failed(key):LOGIN_FAILS.setdefault(key,[]).append(time.time())
+def _plat_get(key):
+ try:
+  with app.registry_conn() as c:
+   c.execute('CREATE TABLE IF NOT EXISTS platform_security(key TEXT PRIMARY KEY,value TEXT)');r=c.execute('SELECT value FROM platform_security WHERE key=?',(key,)).fetchone();return r['value'] if r else None
+ except app.DB_ERRORS:return None
+def _plat_set(key,value):
+ with app.registry_conn() as c:
+  c.execute('CREATE TABLE IF NOT EXISTS platform_security(key TEXT PRIMARY KEY,value TEXT)');c.execute('INSERT INTO platform_security(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(key,value))
+def _plat_consume_recovery(code):
+ import json as _j
+ raw=_plat_get('recovery_codes')
+ if not raw:return False
+ try:codes=_j.loads(raw)
+ except Exception:return False
+ h=app.recovery_hash(code)
+ if h not in codes:return False
+ codes.remove(h);_plat_set('recovery_codes',_j.dumps(codes));return True
+def _plat_totp_ok(code):
+ if _plat_consume_recovery(code):return True
+ try:return bool(_plat_get('totp_enc')) and app.verify_totp(app.decrypt_secret(_plat_get('totp_enc')),code)
+ except Exception:return False
 TEMPLATES={
  'General':['IT Support','Account Access','Hardware Support'],
  'Manufacturing':['ERP Support','Production IT','Equipment Maintenance','Network Support'],
@@ -43,13 +64,25 @@ class H(BaseHTTPRequestHandler):
  def csrf(self):return '<input type="hidden" name="csrf" value="'+esc(self.session()[0])+'">'
  def page(self,title,body):
   css='''<style>*{box-sizing:border-box}body{margin:0;background:#eef4fb;color:#10233d;font:15px system-ui}header{background:linear-gradient(110deg,#061c43,#065eb4);color:white;padding:20px 5%;display:flex;justify-content:space-between}header a{color:white}main{max-width:1200px;margin:auto;padding:28px 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 22px #1235a018;margin:16px 0}.metric{font-size:29px;font-weight:800;color:#0858a9}label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:11px;border:1px solid #aabdd4;border-radius:9px}button{border:0;background:#075bc0;color:white;padding:10px 15px;border-radius:9px;cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px;text-align:left;border-bottom:1px solid #e2eaf3}th{background:#eaf3ff}.scroll{overflow:auto}.actions{display:flex;gap:6px;align-items:center}.actions select{width:auto}.actions form{display:flex;gap:5px}.hint{color:#567}.metric-link{display:block;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}.metric-link:hover{transform:translateY(-4px);box-shadow:0 14px 28px #075bc033}.metric-link:focus-visible{outline:3px solid #0aa8dc;outline-offset:3px}</style>'''
-  return self.send('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title>'+css+'</head><body><header><strong>GENZ | Platform Super Admin</strong><a href="/logout">Sign out</a></header><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>')
+  return self.send('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title>'+css+'</head><body><header><strong>GENZ | Platform Super Admin</strong><a href="/mfa/setup">Two-factor (MFA)</a> | <a href="/logout">Sign out</a></header><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>')
  def do_GET(self):
   if self.path=='/logout':
    from http.cookies import SimpleCookie as _SC
    _ck=_SC();_ck.load(self.headers.get('Cookie',''));_s=_ck.get('platformsid');app.delete_session(_s.value) if _s else None
    return self.redirect('/login',[('Set-Cookie','platformsid=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/')])
   if not self.session():return self.send('<main style="max-width:420px;margin:10vh auto;font:16px system-ui"><h1>Genz Platform Super Admin</h1><form method="post" action="/login"><label>Platform password</label><input type="password" name="password" required><button>Sign in</button></form></main>')
+  if self.path=='/mfa/setup':
+    import json as _j
+    _enc=_plat_get('totp_enc')
+    if _enc:
+     _n=0
+     try:_n=len(_j.loads(_plat_get('recovery_codes') or '[]'))
+     except Exception:_n=0
+     body='<div class="card"><h2>Two-factor authentication is ON</h2><p>Recovery codes remaining: '+str(_n)+'.</p><form method="post" action="/mfa/disable">'+self.csrf()+'<label>Current code</label><input name="code" required><p><button>Disable two-factor</button></p></form></div>'
+    else:
+     _secret=app.totp_generate_secret();_uri=app.totp_uri('platform-admin',_secret)
+     body='<div class="card"><h2>Set up two-factor authentication</h2><p>Add this secret to your authenticator app (manual key entry), then confirm a code:</p><p><code>'+esc(_secret)+'</code></p><p class="hint">otpauth URI: '+esc(_uri)+'</p><form method="post" action="/mfa/enable">'+self.csrf()+'<input type="hidden" name="secret" value="'+esc(_secret)+'"><label>6-digit code</label><input name="code" required><p><button>Enable two-factor</button></p></form></div>'
+    return self.page('Two-factor authentication',body)
   with app.registry_conn() as rc:
    reg_rows=rc.execute('SELECT id,code AS name,display_name,industry,plan,status,renewal_date,contact_email,db_file FROM tenants ORDER BY id DESC').fetchall()
    logs=rc.execute('SELECT * FROM platform_audit ORDER BY id DESC LIMIT 12').fetchall()
@@ -103,8 +136,17 @@ class H(BaseHTTPRequestHandler):
    if login_throttled(_key):return self.send('Too many sign-in attempts. Wait a few minutes and try again.',429)
    if not hmac.compare_digest(f.get('password',''),PASSWORD):login_failed(_key);time.sleep(.25);return self.send('Invalid password',403)
    LOGIN_FAILS.pop(_key,None)
+   if _plat_get('totp_enc'):
+    pending=app.create_session(0,-1,300);return self.send('<main style="max-width:420px;margin:10vh auto;font:16px system-ui"><h1>Genz Platform Super Admin</h1><h2>Check your authenticator</h2><form method="post" action="/login/mfa"><input type="hidden" name="pending" value="'+pending+'"><label>Code</label><input name="code" required><button>Verify</button></form></main>')
    sid=app.create_session(0,0,3600)
    return self.redirect('/',[('Set-Cookie',f'platformsid={sid}; HttpOnly; SameSite=Strict; Path=/'+secure_cookie())])
+  if path=='/login/mfa':
+    pending=f.get('pending','');prow=app.get_session(pending)
+    if not prow or prow['tenant_id']!=-1 or prow['expires_at']<=time.time():return self.send('Two-factor session expired. Sign in again.',401)
+    _mk=('mfa',pending,self.client_address[0] if self.client_address else '')
+    if login_throttled(_mk):return self.send('Too many sign-in attempts. Wait a few minutes and try again.',429)
+    if not _plat_totp_ok(f.get('code','')):login_failed(_mk);time.sleep(.25);return self.send('Invalid code',403)
+    LOGIN_FAILS.pop(_mk,None);app.delete_session(pending);sid=app.create_session(0,0,3600);return self.redirect('/',[('Set-Cookie',f'platformsid={sid}; HttpOnly; SameSite=Strict; Path=/'+secure_cookie())])
   session=self.session()
   if not session:return self.send('Unauthorized',401)
   if not hmac.compare_digest(f.get('csrf',''),session[0]):return self.send('Invalid CSRF',403)
@@ -170,8 +212,20 @@ class H(BaseHTTPRequestHandler):
        try:invite_email(email,base+'/tenant-activate?token='+urllib.parse.quote(token))
        except Exception:return self.send('Invitation email delivery failed. Configure SMTP and try resending again.',502)
        with app.registry_conn() as rc:rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'invitation_resent',email,app.now()))
+    elif path=='/mfa/enable':
+       import json as _j
+       _secret=(f.get('secret') or '').strip().upper()
+       if not app.verify_totp(_secret,f.get('code','')):return self.send('Invalid code. Check your authenticator and try again.',400)
+       try:_plat_set('totp_enc',app.encrypt_secret(_secret))
+       except RuntimeError as e:return self.send(str(e),500)
+       _codes=[app.generate_recovery_code() for _ in range(8)];_plat_set('recovery_codes',_j.dumps([app.recovery_hash(x) for x in _codes]))
+       return self.page('Two-factor authentication enabled','<div class="card"><h2>Two-factor authentication is ON</h2><p>Save these recovery codes somewhere safe - each works once and they will not be shown again:</p><p><code>'+'<br>'.join(esc(x) for x in _codes)+'</code></p><p><a href="/">Return to dashboard</a></p></div>')
+    elif path=='/mfa/disable':
+       if not _plat_totp_ok(f.get('code','')):return self.send('Invalid code.',400)
+       _plat_set('totp_enc','');_plat_set('recovery_codes','[]')
+       return self.redirect('/mfa/setup')
     else:return self.send('Not found',404)
   except (INTEGRITY_ERRORS,ValueError):return self.send('Duplicate tenant or invalid details',409)
   return self.redirect('/')
 if __name__=='__main__':
- app.init_registry();app.init();print('Genz Platform Admin (registry + DB-per-tenant): http://127.0.0.1:8090');ThreadingHTTPServer((os.environ.get('GENZ_PLATFORM_BIND_HOST','127.0.0.1'),int(os.environ.get('GENZ_PLATFORM_PORT','8090'))),H).serve_forever()
+ app.init_registry();app.init();app._migrate_tenants();print('Genz Platform Admin (registry + DB-per-tenant): http://127.0.0.1:8090');ThreadingHTTPServer((os.environ.get('GENZ_PLATFORM_BIND_HOST','127.0.0.1'),int(os.environ.get('GENZ_PLATFORM_PORT','8090'))),H).serve_forever()

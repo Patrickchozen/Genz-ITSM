@@ -60,6 +60,51 @@ def revoke_user_sessions(uid,tid,keep_sid=None):
   if c:
    try:c.close()
    except Exception:pass
+def _mfa_key():
+ k=os.environ.get('GENZ_MFA_KEY','')
+ if len(k)<12:raise RuntimeError('GENZ_MFA_KEY must be set (12+ characters) to use two-factor authentication')
+ return hashlib.sha256(k.encode()).digest()
+def encrypt_secret(plain):
+ import base64
+ key=_mfa_key();nonce=secrets.token_bytes(16);pt=str(plain).encode();ks=b'';ctr=0
+ while len(ks)<len(pt):ks+=hmac.new(key,nonce+ctr.to_bytes(4,'big'),hashlib.sha256).digest();ctr+=1
+ ct=bytes(a^b for a,b in zip(pt,ks));tag=hmac.new(key,nonce+ct,hashlib.sha256).digest();return base64.b64encode(nonce+tag+ct).decode()
+def decrypt_secret(enc):
+ import base64
+ key=_mfa_key();raw=base64.b64decode(str(enc));nonce,tag,ct=raw[:16],raw[16:48],raw[48:]
+ if not hmac.compare_digest(hmac.new(key,nonce+ct,hashlib.sha256).digest(),tag):raise RuntimeError('TOTP secret integrity check failed')
+ ks=b'';ctr=0
+ while len(ks)<len(ct):ks+=hmac.new(key,nonce+ctr.to_bytes(4,'big'),hashlib.sha256).digest();ctr+=1
+ return bytes(a^b for a,b in zip(ct,ks)).decode()
+def totp_generate_secret():
+ import base64
+ return base64.b32encode(secrets.token_bytes(20)).decode().rstrip('=')
+def totp_uri(account,secret):
+ import urllib.parse as _up
+ return 'otpauth://totp/Genz%20ITSM:'+_up.quote(str(account),safe='')+'?secret='+secret+'&issuer=Genz%20ITSM'
+def _hotp(secret_bytes,counter):
+ msg=counter.to_bytes(8,'big');h=hmac.new(secret_bytes,msg,hashlib.sha1).digest();o=h[-1]&15;return str((int.from_bytes(h[o:o+4],'big')&0x7fffffff)%1000000).zfill(6)
+def verify_totp(secret_b32,code):
+ import base64
+ code=str(code or '').replace(' ','')
+ if len(code)!=6 or not code.isdigit():return False
+ s=str(secret_b32 or '').strip().upper().replace(' ','');s+='='*(-len(s)%8)
+ try:key=base64.b32decode(s)
+ except Exception:return False
+ now_c=int(time.time())//30
+ return any(hmac.compare_digest(_hotp(key,now_c+d),code) for d in (-1,0,1))
+def generate_recovery_code():
+ alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';raw=''.join(secrets.choice(alphabet) for _ in range(8));return raw[:4]+'-'+raw[4:]
+def recovery_hash(code):return hashlib.sha256(str(code or '').replace(' ','').replace('-','').upper().encode()).hexdigest()
+def consume_recovery_code(c,uid,tid,code):
+ h=recovery_hash(code)
+ if not str(code or '').strip():return False
+ row=c.execute('SELECT recovery_codes FROM users WHERE id=? AND tenant_id=?',(uid,tid)).fetchone()
+ if not row:return False
+ try:codes=json.loads(row['recovery_codes'] or '[]')
+ except Exception:codes=[]
+ if h not in codes:return False
+ codes.remove(h);c.execute('UPDATE users SET recovery_codes=? WHERE id=? AND tenant_id=?',(json.dumps(codes),uid,tid));return True
 def now(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
 def hashpw(p,s=None):
  s=s or secrets.token_hex(16);return s+'$'+hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(s),210000).hex()
@@ -175,7 +220,7 @@ CREATE TABLE IF NOT EXISTS memberships(tenant_id INTEGER NOT NULL,user_id INTEGE
 CREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(sid_hash TEXT PRIMARY KEY,user_id INTEGER NOT NULL,tenant_id INTEGER NOT NULL,csrf TEXT NOT NULL,expires_at INTEGER NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,username TEXT,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);''')
-PG_DDL="CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY,name TEXT UNIQUE);\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),username TEXT NOT NULL,role TEXT NOT NULL,password TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, recovery_email TEXT, email_verified INTEGER NOT NULL DEFAULT 0,UNIQUE(tenant_id,username));\nCREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),title TEXT NOT NULL,description TEXT,category TEXT NOT NULL DEFAULT 'General',priority TEXT NOT NULL DEFAULT 'Medium',status TEXT NOT NULL DEFAULT 'New',requester_id INTEGER NOT NULL REFERENCES users(id),assignee_id INTEGER REFERENCES users(id),asset_id INTEGER,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,due_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,ticket_id INTEGER NOT NULL REFERENCES tickets(id),author_id INTEGER NOT NULL REFERENCES users(id),body TEXT NOT NULL,internal INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS assets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),tag TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,location TEXT,status TEXT NOT NULL DEFAULT 'Active', created_by INTEGER REFERENCES users(id), condition TEXT, issued_to TEXT, issue_date TEXT, return_date TEXT, serial_number TEXT,UNIQUE(tenant_id,tag));\nCREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),ticket_id INTEGER NOT NULL REFERENCES tickets(id),state TEXT NOT NULL DEFAULT 'Pending',decided_by INTEGER REFERENCES users(id),decided_at TEXT);\nCREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,at TEXT NOT NULL);\nCREATE INDEX IF NOT EXISTS idx_ticket_tenant_status ON tickets(tenant_id,status);\nCREATE INDEX IF NOT EXISTS idx_asset_tenant ON assets(tenant_id);\nCREATE TABLE IF NOT EXISTS organization_settings(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',approval_required INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS tenant_subscriptions(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),plan TEXT NOT NULL DEFAULT 'Trial',status TEXT NOT NULL DEFAULT 'active',contact_email TEXT,created_at TEXT NOT NULL,renewal_date TEXT);\nCREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_provisioning(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL UNIQUE,template TEXT NOT NULL,provisioned_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS asset_approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL REFERENCES assets(id),requested_by INTEGER NOT NULL REFERENCES users(id),state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER REFERENCES users(id),decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS service_catalogue(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,service_name TEXT NOT NULL,description TEXT,active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL REFERENCES users(id),message TEXT NOT NULL,created_at TEXT NOT NULL,read_at TEXT, target_url TEXT);\nCREATE TABLE IF NOT EXISTS asset_types(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_locations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_movements(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,old_status TEXT,new_status TEXT,issued_to TEXT,issue_date TEXT,return_date TEXT,condition TEXT,notes TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS audit_details(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,before_json TEXT,after_json TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS departments(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS employees(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,department_id INTEGER REFERENCES departments(id),active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS asset_change_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,requested_by INTEGER NOT NULL,proposed_json TEXT NOT NULL,old_json TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER,decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS handover_forms(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,created_by INTEGER NOT NULL,recipient TEXT NOT NULL,extra_fields TEXT NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS user_permissions(tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,permission TEXT NOT NULL,allowed INTEGER NOT NULL,PRIMARY KEY(tenant_id,user_id,permission));\nCREATE TABLE IF NOT EXISTS knowledge_articles(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,visibility TEXT NOT NULL DEFAULT 'Internal',status TEXT NOT NULL DEFAULT 'Draft',created_by INTEGER NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS canned_responses(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created_by INTEGER NOT NULL);\nCREATE TABLE IF NOT EXISTS import_batches(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,created_at TEXT NOT NULL,imported INTEGER NOT NULL,errors TEXT);\nCREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,recipient_user_id INTEGER NOT NULL,channel TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Pending',created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS serial_correction_requests(id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, asset_id INTEGER NOT NULL, requested_by INTEGER NOT NULL, old_serial TEXT, proposed_serial TEXT, reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'Pending', decided_by INTEGER, decided_at TEXT, created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS password_reset_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',requested_at TEXT NOT NULL,handled_by INTEGER,handled_at TEXT);\nCREATE TABLE IF NOT EXISTS email_reset_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at INTEGER NOT NULL);"
+PG_DDL="CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY,name TEXT UNIQUE);\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),username TEXT NOT NULL,role TEXT NOT NULL,password TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, recovery_email TEXT, email_verified INTEGER NOT NULL DEFAULT 0,totp_secret TEXT,totp_enabled INTEGER NOT NULL DEFAULT 0,recovery_codes TEXT,UNIQUE(tenant_id,username));\nCREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),title TEXT NOT NULL,description TEXT,category TEXT NOT NULL DEFAULT 'General',priority TEXT NOT NULL DEFAULT 'Medium',status TEXT NOT NULL DEFAULT 'New',requester_id INTEGER NOT NULL REFERENCES users(id),assignee_id INTEGER REFERENCES users(id),asset_id INTEGER,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,due_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,ticket_id INTEGER NOT NULL REFERENCES tickets(id),author_id INTEGER NOT NULL REFERENCES users(id),body TEXT NOT NULL,internal INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS assets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),tag TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,location TEXT,status TEXT NOT NULL DEFAULT 'Active', created_by INTEGER REFERENCES users(id), condition TEXT, issued_to TEXT, issue_date TEXT, return_date TEXT, serial_number TEXT,UNIQUE(tenant_id,tag));\nCREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),ticket_id INTEGER NOT NULL REFERENCES tickets(id),state TEXT NOT NULL DEFAULT 'Pending',decided_by INTEGER REFERENCES users(id),decided_at TEXT);\nCREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,at TEXT NOT NULL);\nCREATE INDEX IF NOT EXISTS idx_ticket_tenant_status ON tickets(tenant_id,status);\nCREATE INDEX IF NOT EXISTS idx_asset_tenant ON assets(tenant_id);\nCREATE TABLE IF NOT EXISTS organization_settings(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',approval_required INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS tenant_subscriptions(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),plan TEXT NOT NULL DEFAULT 'Trial',status TEXT NOT NULL DEFAULT 'active',contact_email TEXT,created_at TEXT NOT NULL,renewal_date TEXT);\nCREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_provisioning(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL UNIQUE,template TEXT NOT NULL,provisioned_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS asset_approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL REFERENCES assets(id),requested_by INTEGER NOT NULL REFERENCES users(id),state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER REFERENCES users(id),decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS service_catalogue(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,service_name TEXT NOT NULL,description TEXT,active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL REFERENCES users(id),message TEXT NOT NULL,created_at TEXT NOT NULL,read_at TEXT, target_url TEXT);\nCREATE TABLE IF NOT EXISTS asset_types(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_locations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_movements(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,old_status TEXT,new_status TEXT,issued_to TEXT,issue_date TEXT,return_date TEXT,condition TEXT,notes TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS audit_details(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,before_json TEXT,after_json TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS departments(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS employees(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,department_id INTEGER REFERENCES departments(id),active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS asset_change_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,requested_by INTEGER NOT NULL,proposed_json TEXT NOT NULL,old_json TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER,decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS handover_forms(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,created_by INTEGER NOT NULL,recipient TEXT NOT NULL,extra_fields TEXT NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS user_permissions(tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,permission TEXT NOT NULL,allowed INTEGER NOT NULL,PRIMARY KEY(tenant_id,user_id,permission));\nCREATE TABLE IF NOT EXISTS knowledge_articles(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,visibility TEXT NOT NULL DEFAULT 'Internal',status TEXT NOT NULL DEFAULT 'Draft',created_by INTEGER NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS canned_responses(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created_by INTEGER NOT NULL);\nCREATE TABLE IF NOT EXISTS import_batches(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,created_at TEXT NOT NULL,imported INTEGER NOT NULL,errors TEXT);\nCREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,recipient_user_id INTEGER NOT NULL,channel TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Pending',created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS serial_correction_requests(id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, asset_id INTEGER NOT NULL, requested_by INTEGER NOT NULL, old_serial TEXT, proposed_serial TEXT, reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'Pending', decided_by INTEGER, decided_at TEXT, created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS password_reset_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',requested_at TEXT NOT NULL,handled_by INTEGER,handled_at TEXT);\nCREATE TABLE IF NOT EXISTS email_reset_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at INTEGER NOT NULL);"
 def tenant_active(tid):
  # Registry is authoritative for subscription state; tenant DBs keep a mirror row for legacy queries.
  try:
@@ -284,6 +329,9 @@ CREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_
   ucols={r[1] for r in c.execute('PRAGMA table_info(users)')}
   if 'recovery_email' not in ucols:c.execute('ALTER TABLE users ADD COLUMN recovery_email TEXT')
   if 'email_verified' not in ucols:c.execute('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0')
+  if 'totp_secret' not in ucols:c.execute('ALTER TABLE users ADD COLUMN totp_secret TEXT')
+  if 'totp_enabled' not in ucols:c.execute('ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0')
+  if 'recovery_codes' not in ucols:c.execute('ALTER TABLE users ADD COLUMN recovery_codes TEXT')
   c.execute("CREATE TABLE IF NOT EXISTS email_reset_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at INTEGER NOT NULL)")
   if seed_demo and not c.execute('SELECT 1 FROM tenants').fetchone():
    for tenant in ['genz','retail']:
@@ -295,6 +343,15 @@ CREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_
      demo_pw=secrets.token_urlsafe(18);print(f'GENZ SEED LOGIN (shown once) tenant={tenant} user={role} password={demo_pw}')
      c.execute('INSERT INTO users(tenant_id,username,role,password) VALUES(?,?,?,?)',(tid,role,role,hashpw(demo_pw)))
     c.execute('INSERT INTO assets(tenant_id,tag,name,kind,location) VALUES(?,?,?,?,?)',(tid,'PC-001','Front Desk Computer','Computer','Main office'))
+def _migrate_tenants():
+ try:
+  c=registry_conn()
+  try:rows=c.execute('SELECT id,code FROM tenants ORDER BY id').fetchall()
+  finally:c.close()
+ except DB_ERRORS:return
+ for r in rows:
+  tp=tenant_db_path(r['id'])
+  if tp:init_tenant_db(tp,r['id'],r['code'])
 def init_tenant_db(path,tid,code):
  if PG_MODE:
   schema=tenant_schema_name(tid)
@@ -376,7 +433,7 @@ class H(BaseHTTPRequestHandler):
   self.end_headers();self.wfile.write(body.encode() if isinstance(body,str) else body)
  def redirect(self,path,headers=None):self.send('',303,headers=[('Location',path)]+(headers or []))
  def page(self,title,body,u=None):
-  nav=(f'<nav><a href="/">Dashboard</a><a href="/tickets">Tickets</a><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><a href="/reports">Reports</a><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/knowledge">Knowledge</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/approvals">Approvals</a></div></details><a href="/catalogue">Services</a><a href="/notifications">Notifications</a><a href="/logout">Logout</a></nav>' if u else '')
+  nav=(f'<nav><a href="/">Dashboard</a><a href="/tickets">Tickets</a><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><a href="/reports">Reports</a><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/knowledge">Knowledge</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/mfa/setup">Two-factor (MFA)</a><a href="/approvals">Approvals</a></div></details><a href="/catalogue">Services</a><a href="/notifications">Notifications</a><a href="/logout">Logout</a></nav>' if u else '')
   if u:
    with conn() as nc:unread=nc.execute('SELECT count(*) FROM notifications WHERE tenant_id=? AND user_id=? AND read_at IS NULL',(u['tenant_id'],u['id'])).fetchone()[0]
    nav=nav.replace('<a href="/notifications">Notifications</a>',f'<a href="/notifications">🔔 Notifications ({unread})</a>')
@@ -515,6 +572,20 @@ class H(BaseHTTPRequestHandler):
     kinds=c.execute('SELECT name FROM asset_types WHERE tenant_id=? ORDER BY name',(t,)).fetchall();locs=c.execute('SELECT name FROM asset_locations WHERE tenant_id=? ORDER BY name',(t,)).fetchall()
     body+='<div class="grid"><div class="card"><h2>Asset Types</h2><p>'+', '.join(esc(x['name']) for x in kinds)+'</p><form method="post" action="/settings/type">'+self.token()+'<label>New asset type</label><input name="name" required maxlength="80"><p><button>Add type</button></p></form></div><div class="card"><h2>Locations</h2><p>'+', '.join(esc(x['name']) for x in locs)+'</p><form method="post" action="/settings/location">'+self.token()+'<label>New location</label><input name="name" required maxlength="100"><p><button>Add location</button></p></form></div></div>'
     return self.page('Organization Settings',body,u)
+   if path.path=='/mfa/setup':
+     if role!='admin':return self.denied('Two-factor authentication')
+     me=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=?',(u['id'],t)).fetchone()
+     try:_en=bool(me['totp_enabled'])
+     except Exception:_en=False
+     if _en:
+      _n=0
+      try:_n=len(json.loads(me['recovery_codes'] or '[]'))
+      except Exception:_n=0
+      body='<div class="card"><h2>Two-factor authentication is ON</h2><p>You will be asked for an authenticator code after your password. Recovery codes remaining: '+str(_n)+'.</p><form method="post" action="/mfa/disable">'+self.token()+'<label>Current code (authenticator or recovery)</label><input name="code" required autocomplete="one-time-code"><p><button>Disable two-factor</button></p></form></div>'
+     else:
+      _secret=totp_generate_secret();_uri=totp_uri(me['username'],_secret)
+      body='<div class="card"><h2>Set up two-factor authentication</h2><p>Add this secret to your authenticator app (manual key entry), then confirm a code:</p><p><code>'+esc(_secret)+'</code></p><p class="muted small">otpauth URI: '+esc(_uri)+'</p><form method="post" action="/mfa/enable">'+self.token()+'<input type="hidden" name="secret" value="'+esc(_secret)+'"><label>6-digit code</label><input name="code" required autocomplete="one-time-code"><p><button>Enable two-factor</button></p></form></div>'
+     return self.page('Two-factor authentication',body,u)
    if path.path=='/users':
     if role!='admin':return self.denied('this function')
     rows=c.execute('SELECT id,username,role FROM users WHERE tenant_id=? ORDER BY id',(t,)).fetchall()
@@ -805,8 +876,46 @@ class H(BaseHTTPRequestHandler):
    with conn() as c:r=c.execute('SELECT u.* FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE t.name=? AND u.username=? AND NOT EXISTS (SELECT 1 FROM tenant_subscriptions s WHERE s.tenant_id=t.id AND s.status<>?)',(f.get('tenant'),f.get('username'),'active')).fetchone()
    if not r or not tenant_active(r['tenant_id']) or not r['active'] or not check(f.get('password',''),r['password']):login_failed(throttle_key);return self.page('Sign in failed','<p class="err">Invalid credentials.</p><a href="/login">Try again</a>')
    LOGIN_FAILS.pop(throttle_key,None)
+   _mfa=False
+   try:_mfa=bool(r['totp_enabled'] and r['totp_secret'])
+   except Exception:_mfa=False
+   if _mfa:
+    pending=create_session(r['id'],-r['tenant_id'],300);return self.page('Two-factor authentication','<div class="card" style="max-width:470px;margin:30px auto"><h2>Check your authenticator</h2><p>Enter the 6-digit code (or a recovery code).</p><form method="post" action="/login/mfa"><input type="hidden" name="pending" value="'+esc(pending)+'"><label>Code</label><input name="code" required autocomplete="one-time-code"><p><button>Verify</button></p></form></div>')
    with conn() as audit_conn:audit_conn.execute('INSERT INTO audit_details(tenant_id,actor_id,action,object_type,object_id,before_json,after_json,at) VALUES(?,?,?,?,?,?,?,?)',(r['tenant_id'],r['id'],'login','session',r['id'],'{}','{}',now()))
    sid=create_session(r['id'],r['tenant_id']);return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
+  if path=='/login/mfa':
+    pending=(f.get('pending') or '');prow=get_session(pending)
+
+    if not prow or prow['tenant_id']>=0 or int(time.time())>prow['expires_at']:return self.page('Two-factor authentication expired','<p>Please sign in again.</p><a href="/login">Sign in</a>')
+
+    _tid=-prow['tenant_id'];_uid=prow['user_id'];_mkey=('mfa',pending,self.client_address[0] if self.client_address else '')
+    if login_throttled(_mkey):return self.page('Two-factor authentication','<p class="err">Too many attempts. Sign in again in a few minutes.</p><a href="/login">Sign in</a>')
+    set_tenant_context(tid=_tid)
+    with conn() as c:usr=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=?',(_uid,_tid)).fetchone()
+
+    _code=(f.get('code') or '').strip();_ok=False
+
+    try:_enabled=bool(usr['totp_enabled'] and usr['totp_secret'])
+
+    except Exception:_enabled=False
+
+    if usr and _enabled:
+
+     with conn() as c:_ok=consume_recovery_code(c,_uid,_tid,_code)
+
+     if not _ok:
+
+      try:_ok=verify_totp(decrypt_secret(usr['totp_secret']),_code)
+
+      except Exception:_ok=False
+
+    if not _ok:
+     login_failed(_mkey);return self.page('Two-factor authentication','<p class="err">Invalid code.</p><form method="post" action="/login/mfa"><input type="hidden" name="pending" value="'+esc(pending)+'"><label>Code</label><input name="code" required autocomplete="one-time-code"><p><button>Verify</button></p></form>')
+
+    LOGIN_FAILS.pop(_mkey,None);delete_session(pending)
+
+    sid=create_session(_uid,_tid);return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
+
   u=self.user()
   if not u:return self.send('Unauthorized',401)
   if not hmac.compare_digest(f.get('csrf',''),self.csrf()):return self.send('Invalid CSRF token',403)
@@ -868,6 +977,28 @@ class H(BaseHTTPRequestHandler):
     selected=[grants] if isinstance(grants,str) else grants
     for key in keys:c.execute('INSERT OR REPLACE INTO user_permissions(tenant_id,user_id,permission,allowed) VALUES(?,?,?,?)',(t,target['id'],key,int(key in selected)))
     self.audit_change(c,u,'update','permissions',target['id'],{}, {'selected':selected});return self.redirect('/permissions?user='+str(target['id']))
+   if path=='/mfa/enable':
+     if role!='admin':return self.denied('Two-factor authentication')
+     _secret=(f.get('secret') or '').strip().upper()
+     if not verify_totp(_secret,f.get('code') or ''):return self.send('Invalid code. Check your authenticator and try again.',400)
+     try:_enc=encrypt_secret(_secret)
+     except RuntimeError as e:return self.send(str(e),500)
+     _codes=[generate_recovery_code() for _ in range(8)];_hashes=[recovery_hash(x) for x in _codes]
+     c.execute('UPDATE users SET totp_secret=?,totp_enabled=1,recovery_codes=? WHERE id=? AND tenant_id=?',(_enc,json.dumps(_hashes),u['id'],t))
+     self.audit_change(c,u,'mfa_enabled','user',u['id'],{},{'enabled':True})
+     return self.page('Two-factor authentication enabled','<div class="card"><h2>Two-factor authentication is ON</h2><p>Save these recovery codes somewhere safe — each works once and they will not be shown again:</p><p><code>'+'<br>'.join(esc(x) for x in _codes)+'</code></p><p><a href="/">Return to dashboard</a></p></div>',u)
+   if path=='/mfa/disable':
+     if role!='admin':return self.denied('Two-factor authentication')
+     me=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=?',(u['id'],t)).fetchone();_code=(f.get('code') or '').strip();_ok=False
+     try:_ok=consume_recovery_code(c,u['id'],t,_code)
+     except Exception:_ok=False
+     if not _ok:
+      try:_ok=bool(me['totp_secret']) and verify_totp(decrypt_secret(me['totp_secret']),_code)
+      except Exception:_ok=False
+     if not _ok:return self.send('Invalid code.',400)
+     c.execute('UPDATE users SET totp_secret=NULL,totp_enabled=0,recovery_codes=NULL WHERE id=? AND tenant_id=?',(u['id'],t))
+     _ck=SimpleCookie();_ck.load(self.headers.get('Cookie',''));_sid=_ck.get('sid').value if _ck.get('sid') else None;revoke_user_sessions(u['id'],t,_sid)
+     self.audit_change(c,u,'mfa_disabled','user',u['id'],{'enabled':True},{'enabled':False});return self.redirect('/mfa/setup')
    if path=='/users/update':
     if role!='admin':return self.denied('User Administration')
     target=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=?',(f.get('id'),t)).fetchone();username=f.get('username','').strip()[:50];newrole=f.get('role');active=f.get('active');pw=f.get('password','');email=(f.get('recovery_email') or '').strip().lower()[:254];verified=int(bool(email) and f.get('email_verified')=='1')
@@ -1133,4 +1264,4 @@ class H(BaseHTTPRequestHandler):
     c.execute('UPDATE approvals SET state=?,decided_by=?,decided_at=? WHERE id=?',(state,u['id'],now(),r['id']));self.audit_change(c,u,state,'approval',r['id'],{'state':'Pending'},{'state':state});return self.redirect('/approvals')
   self.send('Forbidden',403)
 if __name__=='__main__':
- init_registry();init();print('Genz ITSM v0.8 at http://127.0.0.1:8080');ThreadingHTTPServer((os.environ.get('GENZ_BIND_HOST','127.0.0.1'),int(os.environ.get('GENZ_PORT','8080'))),H).serve_forever()
+ init_registry();init();_migrate_tenants();print('Genz ITSM v0.8 at http://127.0.0.1:8080');ThreadingHTTPServer((os.environ.get('GENZ_BIND_HOST','127.0.0.1'),int(os.environ.get('GENZ_PORT','8080'))),H).serve_forever()

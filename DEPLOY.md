@@ -24,7 +24,8 @@ sudo -u genz git clone <your-repo> /opt/genz-itsm   # or copy the files
 cd /opt/genz-itsm
 python3 -m pip install --user -r requirements.txt   # psycopg for Postgres mode
 cp deploy/genz.env.example deploy/genz.env
-# edit deploy/genz.env with real values, then: chmod 600 deploy/genz.env
+# edit deploy/genz.env with real values (incl. GENZ_MFA_KEY - keep it stable forever,
+# changing it invalidates all enrolled TOTP authenticators), then: chmod 600 deploy/genz.env
 ```
 
 ## 3. Migrate existing data (first deployment only)
