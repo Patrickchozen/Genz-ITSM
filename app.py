@@ -11,15 +11,55 @@ REGISTRY_DB=Path(os.environ.get('GENZ_REGISTRY_DB') or Path(__file__).with_name(
 TENANT_DIR=Path(os.environ.get('GENZ_TENANT_DB_DIR') or Path(__file__).with_name('tenant_dbs'))
 _ctx=threading.local()
 ROUTES={}
-SESS={}
 LOGIN_FAILS={}
 def secure_cookie():return '; Secure' if os.environ.get('GENZ_SECURE_COOKIES')=='1' or os.environ.get('GENZ_PUBLIC_BASE_URL','').startswith('https://') else ''
 def login_throttled(key):
  hits=[t for t in LOGIN_FAILS.get(key,[]) if t>time.time()-300];LOGIN_FAILS[key]=hits;return len(hits)>=5
 def login_failed(key):LOGIN_FAILS.setdefault(key,[]).append(time.time())
+def _sid_hash(sid):return hashlib.sha256(str(sid).encode()).hexdigest()
+def create_session(uid,tid,ttl=28800):
+ sid=secrets.token_urlsafe(32);csrf=secrets.token_urlsafe(24);exp=int(time.time())+ttl
+ c=None
+ try:
+  c=registry_conn();c.execute('DELETE FROM sessions WHERE expires_at<?',(int(time.time()),));c.execute('INSERT INTO sessions(sid_hash,user_id,tenant_id,csrf,expires_at,created_at) VALUES(?,?,?,?,?,?)',(_sid_hash(sid),uid,tid,csrf,exp,now()));c.commit()
+ except DB_ERRORS:pass
+ finally:
+  if c:
+   try:c.close()
+   except Exception:pass
+ return sid
+def get_session(sid):
+ if not sid:return None
+ c=None
+ try:
+  c=registry_conn();return c.execute('SELECT * FROM sessions WHERE sid_hash=?',(_sid_hash(sid),)).fetchone()
+ except DB_ERRORS:return None
+ finally:
+  if c:
+   try:c.close()
+   except Exception:pass
+def delete_session(sid):
+ if not sid:return
+ c=None
+ try:
+  c=registry_conn();c.execute('DELETE FROM sessions WHERE sid_hash=?',(_sid_hash(sid),));c.commit()
+ except DB_ERRORS:pass
+ finally:
+  if c:
+   try:c.close()
+   except Exception:pass
 def revoke_user_sessions(uid,tid,keep_sid=None):
- for sid,sess in list(SESS.items()):
-  if sess[0]==uid and sess[1]==tid and sid!=keep_sid:SESS.pop(sid,None)
+ c=None
+ try:
+  c=registry_conn()
+  if keep_sid:c.execute('DELETE FROM sessions WHERE user_id=? AND tenant_id=? AND sid_hash<>?',(uid,tid,_sid_hash(keep_sid)))
+  else:c.execute('DELETE FROM sessions WHERE user_id=? AND tenant_id=?',(uid,tid))
+  c.commit()
+ except DB_ERRORS:pass
+ finally:
+  if c:
+   try:c.close()
+   except Exception:pass
 def now(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
 def hashpw(p,s=None):
  s=s or secrets.token_hex(16);return s+'$'+hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(s),210000).hex()
@@ -29,86 +69,12 @@ def check(p,h):
 PG_URL=os.environ.get('GENZ_DATABASE_URL','')
 PG_MODE=bool(PG_URL)
 PLATFORM_SCHEMA='genz_platform'
-try:
- import psycopg
- from psycopg.rows import dict_row as _pg_dict_row
-except Exception:
- psycopg=None;_pg_dict_row=None
+import pg_backend
+psycopg=pg_backend.psycopg
+PGRow=pg_backend.PGRow;PGCursor=pg_backend.PGCursor;PGConn=pg_backend.PGConn
 INTEGRITY_ERRORS=(sqlite3.IntegrityError,)+(psycopg.errors.UniqueViolation,psycopg.errors.ForeignKeyViolation) if psycopg else (sqlite3.IntegrityError,)
 DB_ERRORS=(sqlite3.Error,psycopg.Error) if psycopg else (sqlite3.Error,)
-_ID_TABLES={}
-class PGRow(dict):
- def __init__(self,vals,cols):
-  super().__init__(zip(cols,vals));self._vals=list(vals)
- def __getitem__(self,k):
-  if isinstance(k,int):return self._vals[k]
-  if isinstance(k,slice):return self._vals[k]
-  return super().__getitem__(k)
-class PGCursor:
- def __init__(self,cur,lastid=None):self._cur=cur;self.lastrowid=lastid
- def fetchone(self):
-  r=self._cur.fetchone() if self._cur else None
-  return PGRow(r.values(),r.keys()) if r is not None else None
- def fetchall(self):return [PGRow(r.values(),r.keys()) for r in self._cur.fetchall()] if self._cur else []
- def __iter__(self):
-  for r in self._cur:yield PGRow(r.values(),r.keys())
-class PGConn:
- # Minimal sqlite3-API shim over psycopg with per-tenant search_path (schema-per-tenant).
- def __init__(self,raw,schema):
-  self._c=raw;self.schema=schema
-  cur=raw.cursor();cur.execute(f'SET search_path TO "{schema}", public');cur.close();raw.commit()
- def __enter__(self):return self
- def __exit__(self,exc,typ,tb):
-  self._c.rollback() if exc else self._c.commit();return False
- def close(self):self._c.close()
- def commit(self):self._c.commit()
- def rollback(self):self._c.rollback()
- def _has_id(self,table):
-  key=(self.schema,table)
-  if key not in _ID_TABLES:
-   cur=self._c.cursor(row_factory=_pg_dict_row);cur.execute("SELECT 1 FROM information_schema.columns WHERE table_schema=%s AND table_name=%s AND column_name='id'",(self.schema,table));_ID_TABLES[key]=cur.fetchone() is not None;cur.close()
-  return _ID_TABLES[key]
- def execute(self,sql,params=()):
-  s=str(sql).strip();up=s.upper()
-  cur=self._c.cursor(row_factory=_pg_dict_row)
-  if up.startswith('BEGIN'):
-   cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",(self.schema,));cur.close();return PGCursor(None)
-  if up.startswith('PRAGMA'):return PGCursor(cur)
-  if 'CREATE TABLE' in up:s=s.replace('INTEGER PRIMARY KEY','INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY',1) if up.startswith('CREATE TABLE') else s
-  returning_id=False
-  if 'INSERT OR IGNORE' in up or 'INSERT OR REPLACE' in up:
-   import re as _re
-   if 'INSERT OR REPLACE' in up:
-    m=_re.search(r'INSERT\s+OR\s+REPLACE\s+INTO\s+(\w+)\s*\(([^)]+)\)',s,_re.I)
-    cols=[x.strip() for x in m.group(2).split(',')] if m else []
-    targets={'user_permissions':['tenant_id','user_id','permission']}.get(m.group(1),cols[:1]) if m else []
-    upd=[c for c in cols if c not in targets]
-    s=_re.sub(r'INSERT\s+OR\s+REPLACE\s+INTO', 'INSERT INTO', s, count=1, flags=_re.I)
-    s=s.rstrip().rstrip(';')+(' ON CONFLICT ('+','.join(targets)+') DO UPDATE SET '+','.join(f'{c}=EXCLUDED.{c}' for c in upd) if upd else ' ON CONFLICT DO NOTHING')
-   else:
-    s=_re.sub(r'INSERT\s+OR\s+IGNORE\s+INTO','INSERT INTO',s,count=1,flags=_re.I).rstrip().rstrip(';')+' ON CONFLICT DO NOTHING'
-   up=s.upper()
-  if up.startswith('INSERT') and 'RETURNING' not in up:
-   import re as _re
-   m=_re.search(r'INSERT\s+INTO\s+(\w+)',s,_re.I)
-   if m and self._has_id(m.group(1)):s=s.rstrip().rstrip(';')+' RETURNING id';returning_id=True
-  s=s.replace('?','%s')
-  params=tuple(params) if params else ()
-  cur.execute(s,params)
-  lastid=None
-  if returning_id:
-   r=cur.fetchone();lastid=r['id'] if r else None
-  return PGCursor(cur,lastid)
- def executemany(self,sql,seq):
-  last=PGCursor(None)
-  for p in seq:last=self.execute(sql,p)
-  return last
- def executescript(self,sql):
-  for stmt in [x.strip() for x in str(sql).split(';') if x.strip()]:self.execute(stmt)
-  return PGCursor(None)
-def _pg_connect(schema):
- if not psycopg:raise RuntimeError('GENZ_DATABASE_URL is set but psycopg is not installed. Run: python -m pip install "psycopg[binary]"')
- return PGConn(psycopg.connect(PG_URL),schema)
+def _pg_connect(schema):return pg_backend.connect_pg(PG_URL,schema)
 def _connect(p):
  p=Path(p);p.parent.mkdir(parents=True,exist_ok=True);c=sqlite3.connect(p);c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON');return c
 def tenant_schema_name(tid=None,value=None):
@@ -201,11 +167,13 @@ def init_registry():
   with registry_conn() as c:c.executescript('''CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY,code TEXT UNIQUE NOT NULL,display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',plan TEXT NOT NULL DEFAULT 'Trial',status TEXT NOT NULL DEFAULT 'active',contact_email TEXT,renewal_date TEXT,db_file TEXT,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS memberships(tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,username TEXT NOT NULL,role TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1,UNIQUE(tenant_id,username));
 CREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(sid_hash TEXT PRIMARY KEY,user_id INTEGER NOT NULL,tenant_id INTEGER NOT NULL,csrf TEXT NOT NULL,expires_at INTEGER NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,username TEXT,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);''')
   return
  with registry_conn() as c:c.executescript('''CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY,code TEXT UNIQUE NOT NULL,display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',plan TEXT NOT NULL DEFAULT 'Trial',status TEXT NOT NULL DEFAULT 'active',contact_email TEXT,renewal_date TEXT,db_file TEXT,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS memberships(tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,username TEXT NOT NULL,role TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1,UNIQUE(tenant_id,username));
 CREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(sid_hash TEXT PRIMARY KEY,user_id INTEGER NOT NULL,tenant_id INTEGER NOT NULL,csrf TEXT NOT NULL,expires_at INTEGER NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,username TEXT,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);''')
 PG_DDL="CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY,name TEXT UNIQUE);\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),username TEXT NOT NULL,role TEXT NOT NULL,password TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, recovery_email TEXT, email_verified INTEGER NOT NULL DEFAULT 0,UNIQUE(tenant_id,username));\nCREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),title TEXT NOT NULL,description TEXT,category TEXT NOT NULL DEFAULT 'General',priority TEXT NOT NULL DEFAULT 'Medium',status TEXT NOT NULL DEFAULT 'New',requester_id INTEGER NOT NULL REFERENCES users(id),assignee_id INTEGER REFERENCES users(id),asset_id INTEGER,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,due_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,ticket_id INTEGER NOT NULL REFERENCES tickets(id),author_id INTEGER NOT NULL REFERENCES users(id),body TEXT NOT NULL,internal INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS assets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),tag TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,location TEXT,status TEXT NOT NULL DEFAULT 'Active', created_by INTEGER REFERENCES users(id), condition TEXT, issued_to TEXT, issue_date TEXT, return_date TEXT, serial_number TEXT,UNIQUE(tenant_id,tag));\nCREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),ticket_id INTEGER NOT NULL REFERENCES tickets(id),state TEXT NOT NULL DEFAULT 'Pending',decided_by INTEGER REFERENCES users(id),decided_at TEXT);\nCREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,at TEXT NOT NULL);\nCREATE INDEX IF NOT EXISTS idx_ticket_tenant_status ON tickets(tenant_id,status);\nCREATE INDEX IF NOT EXISTS idx_asset_tenant ON assets(tenant_id);\nCREATE TABLE IF NOT EXISTS organization_settings(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',approval_required INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS tenant_subscriptions(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),plan TEXT NOT NULL DEFAULT 'Trial',status TEXT NOT NULL DEFAULT 'active',contact_email TEXT,created_at TEXT NOT NULL,renewal_date TEXT);\nCREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_provisioning(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL UNIQUE,template TEXT NOT NULL,provisioned_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS asset_approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL REFERENCES assets(id),requested_by INTEGER NOT NULL REFERENCES users(id),state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER REFERENCES users(id),decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS service_catalogue(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,service_name TEXT NOT NULL,description TEXT,active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL REFERENCES users(id),message TEXT NOT NULL,created_at TEXT NOT NULL,read_at TEXT, target_url TEXT);\nCREATE TABLE IF NOT EXISTS asset_types(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_locations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_movements(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,old_status TEXT,new_status TEXT,issued_to TEXT,issue_date TEXT,return_date TEXT,condition TEXT,notes TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS audit_details(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,before_json TEXT,after_json TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS departments(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS employees(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,department_id INTEGER REFERENCES departments(id),active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS asset_change_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,requested_by INTEGER NOT NULL,proposed_json TEXT NOT NULL,old_json TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER,decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS handover_forms(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,created_by INTEGER NOT NULL,recipient TEXT NOT NULL,extra_fields TEXT NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS user_permissions(tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,permission TEXT NOT NULL,allowed INTEGER NOT NULL,PRIMARY KEY(tenant_id,user_id,permission));\nCREATE TABLE IF NOT EXISTS knowledge_articles(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,visibility TEXT NOT NULL DEFAULT 'Internal',status TEXT NOT NULL DEFAULT 'Draft',created_by INTEGER NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS canned_responses(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created_by INTEGER NOT NULL);\nCREATE TABLE IF NOT EXISTS import_batches(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,created_at TEXT NOT NULL,imported INTEGER NOT NULL,errors TEXT);\nCREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,recipient_user_id INTEGER NOT NULL,channel TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Pending',created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS serial_correction_requests(id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, asset_id INTEGER NOT NULL, requested_by INTEGER NOT NULL, old_serial TEXT, proposed_serial TEXT, reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'Pending', decided_by INTEGER, decided_at TEXT, created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS password_reset_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',requested_at TEXT NOT NULL,handled_by INTEGER,handled_at TEXT);\nCREATE TABLE IF NOT EXISTS email_reset_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at INTEGER NOT NULL);"
 def tenant_active(tid):
@@ -398,14 +366,14 @@ class H(BaseHTTPRequestHandler):
   ck=SimpleCookie()
   try:ck.load(self.headers.get('Cookie',''))
   except:return None
-  token=ck.get('sid');sess=SESS.get(token.value) if token else None
+  token=ck.get('sid');sess=get_session(token.value) if token else None
   if not sess:return None
-  if datetime.now(timezone.utc).timestamp()>sess[2]:SESS.pop(token.value,None);return None
-  set_tenant_context(tid=sess[1])
-  if not tenant_active(sess[1]):return None
-  with conn() as c:return c.execute('SELECT * FROM users WHERE id=? AND tenant_id=? AND active=1',(sess[0],sess[1])).fetchone()
+  if int(time.time())>sess['expires_at']:delete_session(token.value);return None
+  set_tenant_context(tid=sess['tenant_id'])
+  if not tenant_active(sess['tenant_id']):return None
+  with conn() as c:return c.execute('SELECT * FROM users WHERE id=? AND tenant_id=? AND active=1',(sess['user_id'],sess['tenant_id'])).fetchone()
  def csrf(self):
-  ck=SimpleCookie();ck.load(self.headers.get('Cookie',''));t=ck.get('sid');return SESS.get(t.value)[3] if t and t.value in SESS else ''
+  ck=SimpleCookie();ck.load(self.headers.get('Cookie',''));t=ck.get('sid');row=get_session(t.value) if t else None;return row['csrf'] if row else ''
  def form(self):
   n=int(self.headers.get('Content-Length','0'))
   if n<0 or n>5*1024*1024:raise ValueError('Upload too large')
@@ -464,7 +432,7 @@ class H(BaseHTTPRequestHandler):
    body='<div class="card" style="max-width:470px;margin:30px auto"><h2>Set a new password</h2><form method="post" action="/reset-password"><input type="hidden" name="token" value="'+esc(token)+'"><label>New password (12 characters minimum)</label><input type="password" name="password" minlength="12" autocomplete="new-password" required><label>Confirm password</label><input type="password" name="confirm" minlength="12" autocomplete="new-password" required><p><button>Reset password</button></p></form></div>'
    return self.page('Reset password',body)
   if path.path=='/logout':
-   ck=SimpleCookie();ck.load(self.headers.get('Cookie',''));s=ck.get('sid');SESS.pop(s.value,None) if s else None;return self.redirect('/login',[('Set-Cookie','sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0')])
+   ck=SimpleCookie();ck.load(self.headers.get('Cookie',''));s=ck.get('sid');delete_session(s.value) if s else None;return self.redirect('/login',[('Set-Cookie','sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0')])
   if not u:
    login_css="""<style>
    body{background:radial-gradient(circle at 10% 10%,#184c99 0%,transparent 38%),linear-gradient(135deg,#07132c,#0a2d62 55%,#07152f);min-height:100vh}
@@ -798,8 +766,7 @@ class H(BaseHTTPRequestHandler):
     c.execute('UPDATE users SET password=? WHERE id=? AND tenant_id=?',(hashpw(pw),r['user_id'],r['tenant_id']))
     c.execute('UPDATE email_reset_tokens SET used_at=? WHERE user_id=? AND tenant_id=? AND used_at IS NULL',(current,r['user_id'],r['tenant_id']))
     c.execute('INSERT INTO audit_details(tenant_id,actor_id,action,object_type,object_id,before_json,after_json,at) VALUES(?,?,?,?,?,?,?,?)',(r['tenant_id'],r['user_id'],'password_reset','user',r['user_id'],'{}','{}',now()))
-   for sid,sess in list(SESS.items()):
-    if sess[0]==r['user_id'] and sess[1]==r['tenant_id']:SESS.pop(sid,None)
+   revoke_user_sessions(r['user_id'],r['tenant_id'])
    return self.page('Password updated','<div class="card"><p>Your password has been updated. You can now sign in.</p><a href="/login">Sign in</a></div>')
   if path=='/login':
    throttle_key=(f.get('tenant') or '',f.get('username') or '',self.client_address[0] if self.client_address else '')
@@ -810,7 +777,7 @@ class H(BaseHTTPRequestHandler):
    if not r or not tenant_active(r['tenant_id']) or not r['active'] or not check(f.get('password',''),r['password']):login_failed(throttle_key);return self.page('Sign in failed','<p class="err">Invalid credentials.</p><a href="/login">Try again</a>')
    LOGIN_FAILS.pop(throttle_key,None)
    with conn() as audit_conn:audit_conn.execute('INSERT INTO audit_details(tenant_id,actor_id,action,object_type,object_id,before_json,after_json,at) VALUES(?,?,?,?,?,?,?,?)',(r['tenant_id'],r['id'],'login','session',r['id'],'{}','{}',now()))
-   sid=secrets.token_urlsafe(32);SESS[sid]=(r['id'],r['tenant_id'],datetime.now(timezone.utc).timestamp()+8*3600,secrets.token_urlsafe(24));return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
+   sid=create_session(r['id'],r['tenant_id']);return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
   u=self.user()
   if not u:return self.send('Unauthorized',401)
   if not hmac.compare_digest(f.get('csrf',''),self.csrf()):return self.send('Invalid CSRF token',403)

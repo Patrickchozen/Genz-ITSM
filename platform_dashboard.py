@@ -6,7 +6,6 @@ from datetime import date, timedelta
 import app
 PASSWORD=os.environ.get('GENZ_PLATFORM_ADMIN_PASSWORD','')
 if len(PASSWORD)<12:raise SystemExit('Set GENZ_PLATFORM_ADMIN_PASSWORD (12+ characters) before starting.')
-SESS={}
 LOGIN_FAILS={}
 def secure_cookie():return '; Secure' if os.environ.get('GENZ_SECURE_COOKIES')=='1' or os.environ.get('GENZ_PUBLIC_BASE_URL','').startswith('https://') else ''
 def login_throttled(key):
@@ -39,7 +38,7 @@ class H(BaseHTTPRequestHandler):
  def redirect(self,path,headers=()):return self.send('',303,[('Location',path),*headers])
  def session(self):
   from http.cookies import SimpleCookie
-  try:cookie=SimpleCookie();cookie.load(self.headers.get('Cookie',''));sid=cookie.get('platformsid');s=SESS.get(sid.value) if sid else None;return s if s and s[1]>time.time() else None
+  try:cookie=SimpleCookie();cookie.load(self.headers.get('Cookie',''));sid=cookie.get('platformsid');row=app.get_session(sid.value) if sid else None;return (row['csrf'],row['expires_at']) if row and row['tenant_id']==0 and row['expires_at']>time.time() else None
   except:return None
  def csrf(self):return '<input type="hidden" name="csrf" value="'+esc(self.session()[0])+'">'
  def page(self,title,body):
@@ -48,7 +47,7 @@ class H(BaseHTTPRequestHandler):
  def do_GET(self):
   if self.path=='/logout':
    from http.cookies import SimpleCookie as _SC
-   _ck=_SC();_ck.load(self.headers.get('Cookie',''));_s=_ck.get('platformsid');SESS.pop(_s.value,None) if _s else None
+   _ck=_SC();_ck.load(self.headers.get('Cookie',''));_s=_ck.get('platformsid');app.delete_session(_s.value) if _s else None
    return self.redirect('/login',[('Set-Cookie','platformsid=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/')])
   if not self.session():return self.send('<main style="max-width:420px;margin:10vh auto;font:16px system-ui"><h1>Genz Platform Super Admin</h1><form method="post" action="/login"><label>Platform password</label><input type="password" name="password" required><button>Sign in</button></form></main>')
   with app.registry_conn() as rc:
@@ -104,7 +103,7 @@ class H(BaseHTTPRequestHandler):
    if login_throttled(_key):return self.send('Too many sign-in attempts. Wait a few minutes and try again.',429)
    if not hmac.compare_digest(f.get('password',''),PASSWORD):login_failed(_key);time.sleep(.25);return self.send('Invalid password',403)
    LOGIN_FAILS.pop(_key,None)
-   sid=secrets.token_urlsafe(32);SESS[sid]=(secrets.token_urlsafe(24),time.time()+3600)
+   sid=app.create_session(0,0,3600)
    return self.redirect('/',[('Set-Cookie',f'platformsid={sid}; HttpOnly; SameSite=Strict; Path=/'+secure_cookie())])
   session=self.session()
   if not session:return self.send('Unauthorized',401)
