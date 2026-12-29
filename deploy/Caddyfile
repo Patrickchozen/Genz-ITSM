@@ -1,0 +1,35 @@
+# Genz ITSM — Caddy reverse proxy with automatic HTTPS.
+# Replace app.example.com with your real domain (DNS A/AAAA must point here first).
+
+app.example.com {
+	reverse_proxy 127.0.0.1:8080
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+
+	log {
+		output file /var/log/caddy/genz.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+
+# Platform Super Admin (port 8090): keep OFF the public internet by default.
+# Recommended access: SSH tunnel (ssh -L 8090:127.0.0.1:8090 your-server)
+# then use http://127.0.0.1:8090 locally. Only uncomment the block below
+# if you understand the risk, and replace the IP with your office IP.
+#
+# admin.example.com {
+#	@allowed remote_ip 203.0.113.10
+#	handle @allowed {
+#		reverse_proxy 127.0.0.1:8090
+#	}
+#	handle {
+#		respond "Not found" 404
+#	}
+# }

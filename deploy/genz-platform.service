@@ -1,0 +1,18 @@
+[Unit]
+Description=Genz ITSM platform super admin (localhost only)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=genz
+WorkingDirectory=/opt/genz-itsm
+EnvironmentFile=/opt/genz-itsm/deploy/genz.env
+ExecStart=/usr/bin/python3 /opt/genz-itsm/platform_dashboard.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

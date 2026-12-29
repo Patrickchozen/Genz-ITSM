@@ -6,4 +6,5 @@ tenant_dbs/
 *.sqlite3-wal
 *.sqlite3-shm
 .env
+deploy/genz.env
 *.log

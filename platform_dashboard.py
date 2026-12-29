@@ -8,7 +8,7 @@ PASSWORD=os.environ.get('GENZ_PLATFORM_ADMIN_PASSWORD','')
 if len(PASSWORD)<12:raise SystemExit('Set GENZ_PLATFORM_ADMIN_PASSWORD (12+ characters) before starting.')
 SESS={}
 LOGIN_FAILS={}
-def secure_cookie():return '; Secure' if os.environ.get('GENZ_SECURE_COOKIES')=='1' else ''
+def secure_cookie():return '; Secure' if os.environ.get('GENZ_SECURE_COOKIES')=='1' or os.environ.get('GENZ_PUBLIC_BASE_URL','').startswith('https://') else ''
 def login_throttled(key):
  hits=[t for t in LOGIN_FAILS.get(key,[]) if t>time.time()-300];LOGIN_FAILS[key]=hits;return len(hits)>=5
 def login_failed(key):LOGIN_FAILS.setdefault(key,[]).append(time.time())
@@ -156,4 +156,4 @@ class H(BaseHTTPRequestHandler):
   except (INTEGRITY_ERRORS,ValueError):return self.send('Duplicate tenant or invalid details',409)
   return self.redirect('/')
 if __name__=='__main__':
- app.init_registry();app.init();print('Genz Platform Admin (registry + DB-per-tenant): http://127.0.0.1:8090');ThreadingHTTPServer(('127.0.0.1',8090),H).serve_forever()
+ app.init_registry();app.init();print('Genz Platform Admin (registry + DB-per-tenant): http://127.0.0.1:8090');ThreadingHTTPServer((os.environ.get('GENZ_PLATFORM_BIND_HOST','127.0.0.1'),int(os.environ.get('GENZ_PLATFORM_PORT','8090'))),H).serve_forever()

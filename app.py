@@ -13,7 +13,7 @@ _ctx=threading.local()
 ROUTES={}
 SESS={}
 LOGIN_FAILS={}
-def secure_cookie():return '; Secure' if os.environ.get('GENZ_SECURE_COOKIES')=='1' else ''
+def secure_cookie():return '; Secure' if os.environ.get('GENZ_SECURE_COOKIES')=='1' or os.environ.get('GENZ_PUBLIC_BASE_URL','').startswith('https://') else ''
 def login_throttled(key):
  hits=[t for t in LOGIN_FAILS.get(key,[]) if t>time.time()-300];LOGIN_FAILS[key]=hits;return len(hits)>=5
 def login_failed(key):LOGIN_FAILS.setdefault(key,[]).append(time.time())
@@ -442,6 +442,7 @@ class H(BaseHTTPRequestHandler):
   path=urllib.parse.urlparse(self.path);q=urllib.parse.parse_qs(path.query);u=self.user()
   if path.path=='/genz-logo.png':
    return self.send(Path(__file__).with_name('genz_logo.png').read_bytes(),ctype='image/png')
+  if path.path=='/healthz':return self.send('ok',200,ctype='text/plain')
   if path.path=='/tenant-activate':
    token=q.get('token',[''])[0]
    digest=hashlib.sha256(token.encode()).hexdigest()
@@ -1130,4 +1131,4 @@ class H(BaseHTTPRequestHandler):
     c.execute('UPDATE approvals SET state=?,decided_by=?,decided_at=? WHERE id=?',(state,u['id'],now(),r['id']));self.audit_change(c,u,state,'approval',r['id'],{'state':'Pending'},{'state':state});return self.redirect('/approvals')
   self.send('Forbidden',403)
 if __name__=='__main__':
- init_registry();init();print('Genz ITSM v0.6 DB-per-tenant at http://127.0.0.1:8080');ThreadingHTTPServer(('127.0.0.1',8080),H).serve_forever()
+ init_registry();init();print('Genz ITSM v0.8 at http://127.0.0.1:8080');ThreadingHTTPServer((os.environ.get('GENZ_BIND_HOST','127.0.0.1'),int(os.environ.get('GENZ_PORT','8080'))),H).serve_forever()
