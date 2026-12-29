@@ -7,6 +7,11 @@ import app
 PASSWORD=os.environ.get('GENZ_PLATFORM_ADMIN_PASSWORD','')
 if len(PASSWORD)<12:raise SystemExit('Set GENZ_PLATFORM_ADMIN_PASSWORD (12+ characters) before starting.')
 SESS={}
+LOGIN_FAILS={}
+def secure_cookie():return '; Secure' if os.environ.get('GENZ_SECURE_COOKIES')=='1' else ''
+def login_throttled(key):
+ hits=[t for t in LOGIN_FAILS.get(key,[]) if t>time.time()-300];LOGIN_FAILS[key]=hits;return len(hits)>=5
+def login_failed(key):LOGIN_FAILS.setdefault(key,[]).append(time.time())
 TEMPLATES={
  'General':['IT Support','Account Access','Hardware Support'],
  'Manufacturing':['ERP Support','Production IT','Equipment Maintenance','Network Support'],
@@ -41,11 +46,24 @@ class H(BaseHTTPRequestHandler):
   css='''<style>*{box-sizing:border-box}body{margin:0;background:#eef4fb;color:#10233d;font:15px system-ui}header{background:linear-gradient(110deg,#061c43,#065eb4);color:white;padding:20px 5%;display:flex;justify-content:space-between}header a{color:white}main{max-width:1200px;margin:auto;padding:28px 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 22px #1235a018;margin:16px 0}.metric{font-size:29px;font-weight:800;color:#0858a9}label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:11px;border:1px solid #aabdd4;border-radius:9px}button{border:0;background:#075bc0;color:white;padding:10px 15px;border-radius:9px;cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px;text-align:left;border-bottom:1px solid #e2eaf3}th{background:#eaf3ff}.scroll{overflow:auto}.actions{display:flex;gap:6px;align-items:center}.actions select{width:auto}.actions form{display:flex;gap:5px}.hint{color:#567}.metric-link{display:block;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}.metric-link:hover{transform:translateY(-4px);box-shadow:0 14px 28px #075bc033}.metric-link:focus-visible{outline:3px solid #0aa8dc;outline-offset:3px}</style>'''
   return self.send('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title>'+css+'</head><body><header><strong>GENZ | Platform Super Admin</strong><a href="/logout">Sign out</a></header><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>')
  def do_GET(self):
-  if self.path=='/logout':SESS.clear();return self.redirect('/login',[('Set-Cookie','platformsid=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/')])
+  if self.path=='/logout':
+   from http.cookies import SimpleCookie as _SC
+   _ck=_SC();_ck.load(self.headers.get('Cookie',''));_s=_ck.get('platformsid');SESS.pop(_s.value,None) if _s else None
+   return self.redirect('/login',[('Set-Cookie','platformsid=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/')])
   if not self.session():return self.send('<main style="max-width:420px;margin:10vh auto;font:16px system-ui"><h1>Genz Platform Super Admin</h1><form method="post" action="/login"><label>Platform password</label><input type="password" name="password" required><button>Sign in</button></form></main>')
-  with app.conn() as c:
-   rows=c.execute('''SELECT t.*,o.display_name,o.industry,s.plan,s.status,s.renewal_date,s.contact_email,(SELECT count(*) FROM users WHERE tenant_id=t.id) users,(SELECT count(*) FROM assets WHERE tenant_id=t.id) assets,(SELECT count(*) FROM tickets WHERE tenant_id=t.id) tickets FROM tenants t LEFT JOIN organization_settings o ON o.tenant_id=t.id LEFT JOIN tenant_subscriptions s ON s.tenant_id=t.id ORDER BY t.id DESC''').fetchall()
-   logs=c.execute('SELECT * FROM platform_audit ORDER BY id DESC LIMIT 12').fetchall()
+  with app.registry_conn() as rc:
+   reg_rows=rc.execute('SELECT id,code AS name,display_name,industry,plan,status,renewal_date,contact_email,db_file FROM tenants ORDER BY id DESC').fetchall()
+   logs=rc.execute('SELECT * FROM platform_audit ORDER BY id DESC LIMIT 12').fetchall()
+  rows=[]
+  for _r in reg_rows:
+   _d=dict(_r);_d['users']=_d['assets']=_d['tickets']=0
+   _p=app.tenant_db_path(_d['id'])
+   if _p:
+    try:
+     with app.conn(_p) as _tc:
+      _d['users']=_tc.execute('SELECT count(*) FROM users WHERE tenant_id=?',(_d['id'],)).fetchone()[0];_d['assets']=_tc.execute('SELECT count(*) FROM assets WHERE tenant_id=?',(_d['id'],)).fetchone()[0];_d['tickets']=_tc.execute('SELECT count(*) FROM tickets WHERE tenant_id=?',(_d['id'],)).fetchone()[0]
+    except Exception:_d['users']=_d['assets']=_d['tickets']=0
+   rows.append(_d)
   active=sum(app.tenant_active(r['id']) for r in rows)
   query=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
   view=query.get('view',['all'])[0]
@@ -82,46 +100,60 @@ class H(BaseHTTPRequestHandler):
   f={k:v[-1] for k,v in urllib.parse.parse_qs(self.rfile.read(n).decode('utf-8'),keep_blank_values=True).items()}
   path=urllib.parse.urlparse(self.path).path
   if path=='/login':
-   if not hmac.compare_digest(f.get('password',''),PASSWORD):time.sleep(.25);return self.send('Invalid password',403)
+   _key=(self.client_address[0] if self.client_address else '',)
+   if login_throttled(_key):return self.send('Too many sign-in attempts. Wait a few minutes and try again.',429)
+   if not hmac.compare_digest(f.get('password',''),PASSWORD):login_failed(_key);time.sleep(.25);return self.send('Invalid password',403)
+   LOGIN_FAILS.pop(_key,None)
    sid=secrets.token_urlsafe(32);SESS[sid]=(secrets.token_urlsafe(24),time.time()+3600)
-   return self.redirect('/',[('Set-Cookie',f'platformsid={sid}; HttpOnly; SameSite=Strict; Path=/')])
+   return self.redirect('/',[('Set-Cookie',f'platformsid={sid}; HttpOnly; SameSite=Strict; Path=/'+secure_cookie())])
   session=self.session()
   if not session:return self.send('Unauthorized',401)
   if not hmac.compare_digest(f.get('csrf',''),session[0]):return self.send('Invalid CSRF',403)
   try:
    with app.conn() as c:
     if path=='/create':
-     code=f.get('code','').strip().lower();name=f.get('name','').strip();email=f.get('email','').strip();admin=f.get('admin','').strip();industry=f.get('industry');plan=f.get('plan');expiry=f.get('renewal_date','')
-     if not 1<=len(code)<=40 or not all(ch.isascii() and (ch.islower() or ch.isdigit() or ch=='-') for ch in code) or not name or len(name)>120 or not email or '@' not in email or not admin or len(admin)>50 or industry not in TEMPLATES or plan not in ['Trial','Starter','Business','Enterprise'] or not expiry or date.fromisoformat(expiry)<date.today():return self.send('Invalid tenant details or expiry date',400)
-     base=os.environ.get('GENZ_PUBLIC_BASE_URL','').rstrip('/')
-     if not (base.startswith('https://') or base.startswith('http://127.0.0.1:') or base.startswith('http://localhost:')):return self.send('Configure GENZ_PUBLIC_BASE_URL first',400)
-     if not os.environ.get('GENZ_SMTP_HOST') or not os.environ.get('GENZ_SMTP_FROM'):return self.send('SMTP must be configured before sending invitations',400)
-     token=secrets.token_urlsafe(32);digest=hashlib.sha256(token.encode()).hexdigest()
-     with c:
-      tid=c.execute('INSERT INTO tenants(name) VALUES(?)',(code,)).lastrowid
-      c.execute('INSERT INTO organization_settings(tenant_id,display_name,industry,approval_required) VALUES(?,?,?,1)',(tid,name,industry))
-      c.execute('INSERT INTO tenant_subscriptions(tenant_id,plan,status,contact_email,created_at,renewal_date) VALUES(?,?,?,?,?,?)',(tid,plan,'active',email,app.now(),expiry))
-      uid=c.execute('INSERT INTO users(tenant_id,username,role,password,active,recovery_email,email_verified) VALUES(?,?,?,?,0,?,0)',(tid,admin,'admin',app.hashpw(secrets.token_urlsafe(32)),email)).lastrowid
-      c.execute('INSERT INTO tenant_invitations(tenant_id,user_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)',(tid,uid,digest,int(time.time())+86400,app.now()))
-      for kind in ['Computer','Printer','Server','Network','POS','Television','Other']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
-      for loc in ['Main office','IT Department']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
-      for service in TEMPLATES[industry]:c.execute('INSERT INTO service_catalogue(tenant_id,service_name,description) VALUES(?,?,?)',(tid,service,'Industry starter service'))
-      c.execute('INSERT INTO tenant_provisioning(tenant_id,template,provisioned_at) VALUES(?,?,?)',(tid,industry,app.now()))
-      c.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'tenant_provisioned',industry+' / '+plan,app.now()))
-     try:invite_email(email,base+'/tenant-activate?token='+urllib.parse.quote(token))
-     except Exception:return self.send('Tenant created but invitation email delivery failed. Do not create another tenant. Configure SMTP and contact administrator to recover invitation.',502)
-     with app.conn() as audit:audit.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'invitation_sent',email,app.now()))
+      code=f.get('code','').strip().lower();name=f.get('name','').strip();email=f.get('email','').strip();admin=f.get('admin','').strip();industry=f.get('industry');plan=f.get('plan');expiry=f.get('renewal_date','')
+      if not 1<=len(code)<=40 or not all(ch.isascii() and (ch.islower() or ch.isdigit() or ch=='-') for ch in code) or not name or len(name)>120 or not email or '@' not in email or not admin or len(admin)>50 or industry not in TEMPLATES or plan not in ['Trial','Starter','Business','Enterprise'] or not expiry or date.fromisoformat(expiry)<date.today():return self.send('Invalid tenant details or expiry date',400)
+      base=os.environ.get('GENZ_PUBLIC_BASE_URL','').rstrip('/')
+      if not (base.startswith('https://') or base.startswith('http://127.0.0.1:') or base.startswith('http://localhost:')):return self.send('Configure GENZ_PUBLIC_BASE_URL first',400)
+      if not os.environ.get('GENZ_SMTP_HOST') or not os.environ.get('GENZ_SMTP_FROM'):return self.send('SMTP must be configured before sending invitations',400)
+      token=secrets.token_urlsafe(32);digest=hashlib.sha256(token.encode()).hexdigest()
+      with app.registry_conn() as rc:
+       tid=rc.execute('INSERT INTO tenants(code,display_name,industry,plan,status,contact_email,renewal_date,db_file,created_at) VALUES(?,?,?,?,?,?,?,?,?)',(code,name,industry,plan,'active',email,expiry,'',app.now())).lastrowid
+       rc.execute('UPDATE tenants SET db_file=? WHERE id=?',(app.tenant_file_name(tid),tid))
+       rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'tenant_provisioned',industry+' / '+plan,app.now()))
+      app.init_tenant_db(app.TENANT_DIR/app.tenant_file_name(tid),tid,code)
+      with app.conn() as c:
+       c.execute('INSERT INTO organization_settings(tenant_id,display_name,industry,approval_required) VALUES(?,?,?,1)',(tid,name,industry))
+       c.execute('INSERT INTO tenant_subscriptions(tenant_id,plan,status,contact_email,created_at,renewal_date) VALUES(?,?,?,?,?,?)',(tid,plan,'active',email,app.now(),expiry))
+       uid=c.execute('INSERT INTO users(tenant_id,username,role,password,active,recovery_email,email_verified) VALUES(?,?,?,?,0,?,0)',(tid,admin,'admin',app.hashpw(secrets.token_urlsafe(32)),email)).lastrowid
+       c.execute('INSERT INTO tenant_invitations(tenant_id,user_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)',(tid,uid,digest,int(time.time())+86400,app.now()))
+       for kind in ['Computer','Printer','Server','Network','POS','Television','Other']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
+       for loc in ['Main office','IT Department']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
+       for service in TEMPLATES[industry]:c.execute('INSERT INTO service_catalogue(tenant_id,service_name,description) VALUES(?,?,?)',(tid,service,'Industry starter service'))
+       c.execute('INSERT INTO tenant_provisioning(tenant_id,template,provisioned_at) VALUES(?,?,?)',(tid,industry,app.now()))
+       c.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'tenant_provisioned',industry+' / '+plan,app.now()))
+      app.registry_sync_member(tid,admin,uid,'admin',0)
+      try:invite_email(email,base+'/tenant-activate?token='+urllib.parse.quote(token))
+      except Exception:return self.send('Tenant created but invitation email delivery failed. Do not create another tenant. Configure SMTP and contact administrator to recover invitation.',502)
+      with app.registry_conn() as audit:audit.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'invitation_sent',email,app.now()))
+      with app.conn() as audit:audit.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'invitation_sent',email,app.now()))
     elif path=='/update':
-     tid=int(f.get('id','0'));plan=f.get('plan');status=f.get('status');expiry=f.get('renewal_date','')
-     if plan not in ['Demo','Trial','Starter','Business','Enterprise'] or status not in ['active','suspended'] or (expiry and len(expiry)!=10):return self.send('Invalid plan or status',400)
-     if expiry:date.fromisoformat(expiry)
-     with c:
-      if not c.execute('SELECT 1 FROM tenants WHERE id=?',(tid,)).fetchone():return self.send('Tenant not found',404)
-      c.execute('INSERT OR IGNORE INTO tenant_subscriptions(tenant_id,plan,status,created_at) VALUES(?,?,?,?)',(tid,plan,status,app.now()))
-      c.execute('UPDATE tenant_subscriptions SET plan=?,status=?,renewal_date=? WHERE tenant_id=?',(plan,status,expiry or None,tid))
-      c.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'subscription_updated',plan+' / '+status+' / '+expiry,app.now()))
+      tid=int(f.get('id','0'));plan=f.get('plan');status=f.get('status');expiry=f.get('renewal_date','')
+      if plan not in ['Demo','Trial','Starter','Business','Enterprise'] or status not in ['active','suspended'] or (expiry and len(expiry)!=10):return self.send('Invalid plan or status',400)
+      if expiry:date.fromisoformat(expiry)
+      with app.registry_conn() as rc:
+       if not rc.execute('SELECT 1 FROM tenants WHERE id=?',(tid,)).fetchone():return self.send('Tenant not found',404)
+       rc.execute('UPDATE tenants SET plan=?,status=?,renewal_date=? WHERE id=?',(plan,status,expiry or None,tid))
+       rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'subscription_updated',plan+' / '+status+' / '+expiry,app.now()))
+      _tp=app.tenant_db_path(tid)
+      if _tp:
+       with app.conn(_tp) as tc:
+        tc.execute('INSERT OR IGNORE INTO tenant_subscriptions(tenant_id,plan,status,created_at) VALUES(?,?,?,?)',(tid,plan,status,app.now()))
+        tc.execute('UPDATE tenant_subscriptions SET plan=?,status=?,renewal_date=? WHERE tenant_id=?',(plan,status,expiry or None,tid))
+        tc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'subscription_updated',plan+' / '+status+' / '+expiry,app.now()))
     else:return self.send('Not found',404)
-  except (sqlite3.IntegrityError,ValueError):return self.send('Duplicate tenant or invalid details',409)
+  except (INTEGRITY_ERRORS,ValueError):return self.send('Duplicate tenant or invalid details',409)
   return self.redirect('/')
 if __name__=='__main__':
- app.init();print('Genz Platform Admin: http://127.0.0.1:8090');ThreadingHTTPServer(('127.0.0.1',8090),H).serve_forever()
+ app.init_registry();app.init();print('Genz Platform Admin (registry + DB-per-tenant): http://127.0.0.1:8090');ThreadingHTTPServer(('127.0.0.1',8090),H).serve_forever()
