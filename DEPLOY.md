@@ -76,6 +76,12 @@ Renewal reminder emails (30/7/1 days before expiry, sent once per threshold):
 0 8 * * * genz cd /opt/genz-itsm && set -a && . deploy/genz.env && set +a && python3 send_renewal_reminders.py >> /var/log/genz-reminders.log 2>&1
 ```
 
+Outbound notification emails (ticket/comment alerts queued in `outbound_notifications`, every 5 minutes):
+
+```cron
+*/5 * * * * genz cd /opt/genz-itsm && set -a && . deploy/genz.env && set +a && python3 send_outbound_notifications.py >> /var/log/genz-outbound.log 2>&1
+```
+
 Keep the SQLite files (`genz_registry.sqlite3`, `tenant_dbs/`) as offline rollback until Postgres is verified in production.
 
 ## Updating

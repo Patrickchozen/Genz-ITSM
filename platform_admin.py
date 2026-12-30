@@ -33,7 +33,7 @@ def main():
      tid=rc.execute('INSERT INTO tenants(code,display_name,industry,plan,status,contact_email,db_file,created_at) VALUES(?,?,?,?,?,?,?,?)',(code,args.name,args.industry,args.plan,'active',args.email,'',app.now())).lastrowid
      rc.execute('UPDATE tenants SET db_file=? WHERE id=?',(app.tenant_file_name(tid),tid))
      audit(rc,tid,'tenant_created',args.name+' / '+args.plan)
-   except INTEGRITY_ERRORS as e:p.error('Tenant or administrator conflict: '+str(e))
+   except app.INTEGRITY_ERRORS as e:p.error('Tenant or administrator conflict: '+str(e))
    app.init_tenant_db(app.TENANT_DIR/app.tenant_file_name(tid),tid,code)
    with app.conn() as c:
     with c:

@@ -225,7 +225,7 @@ class H(BaseHTTPRequestHandler):
        _plat_set('totp_enc','');_plat_set('recovery_codes','[]')
        return self.redirect('/mfa/setup')
     else:return self.send('Not found',404)
-  except (INTEGRITY_ERRORS,ValueError):return self.send('Duplicate tenant or invalid details',409)
+  except (app.INTEGRITY_ERRORS+(ValueError,)):return self.send('Duplicate tenant or invalid details',409)
   return self.redirect('/')
 if __name__=='__main__':
  app.init_registry();app.init();app._migrate_tenants();print('Genz Platform Admin (registry + DB-per-tenant): http://127.0.0.1:8090');ThreadingHTTPServer((os.environ.get('GENZ_PLATFORM_BIND_HOST','127.0.0.1'),int(os.environ.get('GENZ_PLATFORM_PORT','8090'))),H).serve_forever()
