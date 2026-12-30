@@ -435,6 +435,104 @@ def send_reset_email(recipient,link):
    server.send_message(msg)
 
 
+PLAN_PRICES_CENTS={'Trial':0,'Starter':2900,'Business':7900,'Enterprise':24900}
+SIGNUP_INDUSTRIES={
+ 'General':['IT Support','Account Access','Hardware Support'],
+ 'Manufacturing':['ERP Support','Production IT','Equipment Maintenance','Network Support'],
+ 'Retail':['POS Support','Inventory System','Store Network','Hardware Support'],
+ 'Healthcare':['Clinical Systems','Medical Device IT','User Access','Network Support'],
+ 'Education':['Classroom IT','Student Accounts','Learning Platform','Network Support'],
+ 'NGO':['Field Connectivity','Device Support','Account Access','Reporting Systems']}
+def _signup_error(code,name,email,admin,industry,plan):
+ if not code or len(code)>40 or not all(ch.isascii() and (ch.islower() or ch.isdigit() or ch=='-') for ch in code):return 'Organization code must be lowercase letters, digits or hyphens (max 40).'
+ if not name or len(name)>120:return 'Organization name is required (max 120).'
+ if not email or '@' not in email or len(email)>254:return 'A valid administrator email is required.'
+ if not admin or len(admin)>50:return 'Administrator username is required (max 50).'
+ if industry not in SIGNUP_INDUSTRIES:return 'Invalid industry.'
+ if plan not in PLAN_PRICES_CENTS:return 'Invalid plan.'
+ return None
+def send_invite_email(recipient,link):
+ host=os.environ.get('GENZ_SMTP_HOST','').strip();port=int(os.environ.get('GENZ_SMTP_PORT','587'));sender=os.environ.get('GENZ_SMTP_FROM','').strip();username=os.environ.get('GENZ_SMTP_USER','').strip();password=os.environ.get('GENZ_SMTP_PASSWORD','')
+ if not host or not sender:raise RuntimeError('SMTP configuration missing')
+ msg=EmailMessage();msg['From']=sender;msg['To']=recipient;msg['Subject']='Activate your Genz ITSM organization account';msg.set_content('Your Genz ITSM administrator invitation expires in 24 hours. Open this link to set your password:\n'+link+'\nIf unexpected, contact your organization.')
+ context=ssl.create_default_context()
+ if os.environ.get('GENZ_SMTP_SSL','0')=='1':
+  with smtplib.SMTP_SSL(host,port,timeout=12,context=context) as server:
+   if username:server.login(username,password)
+   server.send_message(msg)
+ else:
+  with smtplib.SMTP(host,port,timeout=12) as server:
+   server.ehlo();server.starttls(context=context);server.ehlo()
+   if username:server.login(username,password)
+   server.send_message(msg)
+def _stripe_signature_ok(body,header,secret,tolerance=300):
+ if not secret or not header:return False
+ parts={}
+ for kv in str(header).split(','):
+  if '=' in kv:k,v=kv.split('=',1);parts.setdefault(k,[]).append(v)
+ try:t=int(parts.get('t',[''])[0])
+ except Exception:return False
+ if abs(int(time.time())-t)>tolerance:return False
+ signed=str(t).encode()+b'.'+(body or b'');expected=hmac.new(str(secret).encode(),signed,hashlib.sha256).hexdigest()
+ return any(hmac.compare_digest(expected,v) for v in parts.get('v1',[]))
+def _stripe_checkout_url(code,plan,base):
+ import urllib.request
+ key=os.environ.get('GENZ_STRIPE_SECRET_KEY','').strip()
+ if not key:raise RuntimeError('Stripe is not configured')
+ currency=(os.environ.get('GENZ_STRIPE_CURRENCY','usd') or 'usd').lower()[:3]
+ data=urllib.parse.urlencode({'mode':'payment','success_url':base+'/signup/success?tenant='+code,'cancel_url':base+'/signup?cancelled=1','line_items[0][quantity]':'1','line_items[0][price_data][currency]':currency,'line_items[0][price_data][unit_amount]':str(PLAN_PRICES_CENTS[plan]),'line_items[0][price_data][product_data][name]':'Genz ITSM '+plan,'metadata[tenant_code]':code,'metadata[plan]':plan}).encode()
+ req=urllib.request.Request('https://api.stripe.com/v1/checkout/sessions',data=data,method='POST',headers={'Authorization':'Bearer '+key})
+ with urllib.request.urlopen(req,timeout=15) as r:payload=json.loads(r.read().decode())
+ url=payload.get('url')
+ if not url:raise RuntimeError('Stripe did not return a checkout URL')
+ return url
+def _provision_signup(code,name,industry,plan,email,admin,status,renewal_date,make_admin):
+ with registry_conn() as rc:
+  tid=rc.execute('INSERT INTO tenants(code,display_name,industry,plan,status,contact_email,renewal_date,db_file,created_at) VALUES(?,?,?,?,?,?,?,?,?)',(code,name,industry,plan,status,email,renewal_date,'',now())).lastrowid
+  rc.execute('UPDATE tenants SET db_file=? WHERE id=?',(tenant_file_name(tid),tid))
+  rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'signup_created',json.dumps({'plan':plan,'admin':admin}),now()))
+ init_tenant_db(TENANT_DIR/tenant_file_name(tid),tid,code)
+ token=None
+ with conn() as c:
+  c.execute('INSERT INTO organization_settings(tenant_id,display_name,industry,approval_required) VALUES(?,?,?,1)',(tid,name,industry))
+  c.execute('INSERT INTO tenant_subscriptions(tenant_id,plan,status,contact_email,created_at,renewal_date) VALUES(?,?,?,?,?,?)',(tid,plan,'active' if status=='active' else 'suspended',email,now(),renewal_date))
+  for kind in ['Computer','Printer','Server','Network','POS','Television','CCTV','Projector','Other']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
+  for loc in ['Main office','Store','IT Department']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
+  for service in SIGNUP_INDUSTRIES[industry]:c.execute('INSERT INTO service_catalogue(tenant_id,service_name,description) VALUES(?,?,?)',(tid,service,'Industry starter service'))
+  if make_admin:
+   uid=c.execute('INSERT INTO users(tenant_id,username,role,password,active,recovery_email,email_verified) VALUES(?,?,?,?,0,?,0)',(tid,admin,'admin',hashpw(secrets.token_urlsafe(32)),email)).lastrowid
+   token=secrets.token_urlsafe(32);c.execute('INSERT INTO tenant_invitations(tenant_id,user_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)',(tid,uid,hashlib.sha256(token.encode()).hexdigest(),int(time.time())+86400,now()))
+   registry_sync_member(tid,admin,uid,'admin',0)
+ return tid,token
+def _activate_paid_signup(code):
+ with registry_conn() as rc:
+  row=rc.execute('SELECT * FROM tenants WHERE code=?',(code,)).fetchone()
+  if not row or row['status']=='active':return False
+  tid=row['id'];admin='admin'
+  try:
+   det=rc.execute("SELECT detail FROM platform_audit WHERE tenant_id=? AND action='signup_created' ORDER BY id DESC LIMIT 1",(tid,)).fetchone();admin=(json.loads(det['detail'] or '{}').get('admin') or 'admin') if det else 'admin'
+  except Exception:pass
+  from datetime import date as _d,timedelta as _td
+  renewal=(_d.today()+_td(days=30)).isoformat()
+  rc.execute("UPDATE tenants SET status='active',renewal_date=? WHERE id=?",(renewal,tid))
+ set_tenant_context(tid=tid);token=secrets.token_urlsafe(32)
+ with conn() as c:
+  c.execute("INSERT OR IGNORE INTO tenant_subscriptions(tenant_id,plan,status,created_at,renewal_date) VALUES(?,?,?,?,?)",(tid,row['plan'],'active',now(),renewal))
+  c.execute("UPDATE tenant_subscriptions SET status='active',renewal_date=? WHERE tenant_id=?",(renewal,tid))
+  usr=c.execute('SELECT id FROM users WHERE tenant_id=? AND username=?',(tid,admin)).fetchone()
+  if not usr:uid=c.execute('INSERT INTO users(tenant_id,username,role,password,active,recovery_email,email_verified) VALUES(?,?,?,?,0,?,0)',(tid,admin,'admin',hashpw(secrets.token_urlsafe(32)),row['contact_email'])).lastrowid
+  else:uid=usr['id']
+  c.execute('UPDATE tenant_invitations SET used_at=? WHERE tenant_id=? AND user_id=? AND used_at IS NULL',(int(time.time()),tid,uid))
+  c.execute('INSERT INTO tenant_invitations(tenant_id,user_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)',(tid,uid,hashlib.sha256(token.encode()).hexdigest(),int(time.time())+86400,now()))
+  registry_sync_member(tid,admin,uid,'admin',0)
+ base=os.environ.get('GENZ_PUBLIC_BASE_URL','').rstrip('/')
+ try:send_invite_email(row['contact_email'],base+'/tenant-activate?token='+urllib.parse.quote(token))
+ except Exception:
+  with registry_conn() as rc:rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'invitation_send_failed',row['contact_email'],now()))
+  return True
+ with registry_conn() as rc:rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'signup_activated',row['contact_email'],now()))
+ return True
+
 # GENZ_V128: tenant-scoped assignment and fulfilment foundation
 
 # GENZ_V1211 seeded knowledge articles, once per tenant and seed key.
@@ -839,6 +937,14 @@ class H(BaseHTTPRequestHandler):
    with conn() as c:r=c.execute('SELECT id FROM tenant_invitations WHERE token_hash=? AND used_at IS NULL AND expires_at>?',(digest,int(time.time()))).fetchone()
    if not r:return self.page('Invitation expired','<div class="card"><p>Invitation is invalid or expired. Contact your platform administrator.</p></div>')
    return self.page('Activate tenant administrator','<div class="card" style="max-width:520px"><h2>Set your administrator password</h2><form method="post" action="/tenant-activate"><input type="hidden" name="token" value="'+esc(token)+'"><label>New password (12 characters minimum)</label><input type="password" name="password" minlength="12" required><label>Confirm password</label><input type="password" name="confirm" minlength="12" required><button>Activate account</button></form></div>')
+  if path.path=='/signup':
+   if os.environ.get('GENZ_SIGNUP_ENABLED','')!='1':return self.page('Registration closed','<div class="card"><p>Self-serve registration is currently closed. Contact Genz Technology Centre to open an organization workspace.</p></div>')
+   _plans=options([(x,x+(' - free 14-day trial' if x=='Trial' else ' - $'+str(PLAN_PRICES_CENTS[x]//100)+'/month')) for x in PLAN_PRICES_CENTS])
+   _inds=options([(x,x) for x in SIGNUP_INDUSTRIES])
+   body='<div class="card" style="max-width:560px;margin:40px auto"><h2>Create your organization</h2><p class="muted">Trial workspaces activate immediately. Paid plans continue to secure Stripe checkout and activate after payment confirmation.</p><form method="post" action="/signup"><label>Organization name</label><input name="name" required maxlength="120"><label>Organization code (used at sign-in)</label><input name="code" required maxlength="40" placeholder="e.g. acme-ltd"><label>Industry</label><select name="industry">'+_inds+'</select><label>Plan</label><select name="plan">'+_plans+'</select><label>Administrator username</label><input name="admin" required maxlength="50" autocomplete="username"><label>Administrator email</label><input type="email" name="email" required maxlength="254"><p><button>Create workspace</button></p></form><p><a href="/login">Return to sign in</a></p></div>'
+   return self.page('Create your organization',body)
+  if path.path=='/signup/success':
+   return self.page('Payment received','<div class="card"><p>Thank you - your payment is being confirmed. Your administrator invitation email will arrive shortly; activation completes as soon as Stripe confirms the payment.</p><p><a href="/login">Go to sign in</a></p></div>')
   if path.path=='/forgot-password':
    body='<div class="card" style="max-width:470px;margin:48px auto"><h2>Reset your password</h2><p>Submit a request to your organization administrator. For security, your administrator will verify your identity before resetting your password.</p><form method="post" action="/forgot-password"><label>Organization</label><select name="tenant">'+tenant_options()+'</select><label>Username</label><input name="username" required maxlength="50" autocomplete="username"><p><button>Request password reset</button></p></form><p><a href="/login">Return to sign in</a></p></div>'
    return self.page('Password assistance',body)
@@ -1667,6 +1773,16 @@ class H(BaseHTTPRequestHandler):
  def do_POST(self):
   clear_tenant_context()
   path=urllib.parse.urlparse(self.path).path
+  if path=='/stripe/webhook':
+    _n=int(self.headers.get('Content-Length','0'));_raw=self.rfile.read(_n) if 0<=_n<=65536 else b''
+    if not _stripe_signature_ok(_raw,self.headers.get('Stripe-Signature',''),os.environ.get('GENZ_STRIPE_WEBHOOK_SECRET','')):return self.send('Invalid signature',400)
+    try:_ev=json.loads(_raw.decode())
+    except Exception:return self.send('Invalid payload',400)
+    _obj=(_ev.get('data') or {}).get('object') or {};_code=(_obj.get('metadata') or {}).get('tenant_code')
+    if _ev.get('type')=='checkout.session.completed' and _code:_activate_paid_signup(_code)
+    elif _ev.get('type') in ('checkout.session.expired','payment_intent.payment_failed') and _code:
+     with registry_conn() as _rc:_rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) SELECT id,?,?,? FROM tenants WHERE code=?',('signup_payment_failed',_ev.get('type'),now(),_code))
+    return self.send('ok',200,ctype='text/plain')
   try:f=self.form()
   except:return self.send('Bad request',400)
   if path=='/tenant-activate':
@@ -1769,6 +1885,28 @@ class H(BaseHTTPRequestHandler):
 
     sid=create_session(_uid,_tid);return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
 
+  if path=='/signup':
+    if os.environ.get('GENZ_SIGNUP_ENABLED','')!='1':return self.send('Registration is closed',403)
+    _code=(f.get('code') or '').strip().lower();_name=(f.get('name') or '').strip();_email=(f.get('email') or '').strip().lower();_admin=(f.get('admin') or '').strip();_industry=f.get('industry') or 'General';_plan=f.get('plan') or 'Trial'
+    _err=_signup_error(_code,_name,_email,_admin,_industry,_plan);_skey=('signup',_code,self.client_address[0] if self.client_address else '')
+    if _err:login_failed(_skey);return self.send(_err,400)
+    if login_throttled(_skey):return self.send('Too many sign-up attempts. Wait a few minutes and try again.',429)
+    with registry_conn() as _rc:_exists=_rc.execute('SELECT 1 FROM tenants WHERE code=?',(_code,)).fetchone()
+    if _exists:return self.send('That organization code is already taken. Choose another.',409)
+    _base=os.environ.get('GENZ_PUBLIC_BASE_URL','').rstrip('/')
+    if not (_base.startswith('https://') or _base.startswith('http://127.0.0.1:') or _base.startswith('http://localhost:')):return self.send('Online sign-up is not configured (GENZ_PUBLIC_BASE_URL).',500)
+    _paid=PLAN_PRICES_CENTS[_plan]>0
+    if _paid and not os.environ.get('GENZ_STRIPE_SECRET_KEY'):return self.send('Online payment is not configured yet. Choose the free Trial plan or contact Genz Technology Centre.',400)
+    from datetime import date as _date,timedelta as _td
+    _renewal=(_date.today()+_td(days=14 if _plan=='Trial' else 30)).isoformat()
+    _tid,_token=_provision_signup(_code,_name,_industry,_plan,_email,_admin,'suspended' if _paid else 'active',_renewal,make_admin=not _paid)
+    if _paid:
+     try:_url=_stripe_checkout_url(_code,_plan,_base)
+     except Exception as _e:return self.send('Your workspace was reserved, but checkout could not be started ('+esc(str(_e)[:120])+'). Contact Genz support with your organization code.',502)
+     return self.redirect(_url)
+    try:send_invite_email(_email,_base+'/tenant-activate?token='+urllib.parse.quote(_token))
+    except Exception:return self.page('Workspace created','<div class="card"><p>Your workspace was created, but the invitation email could not be sent. Please contact Genz support (do not register again with the same code) — the invitation can be resent from the platform dashboard.</p></div>')
+    return self.page('Workspace created','<div class="card"><h2>Welcome to Genz ITSM</h2><p>Your Trial workspace <b>'+esc(_name)+'</b> is ready. An invitation email with a single-use activation link (expires in 24 hours) was sent to <b>'+esc(_email)+'</b>.</p><p><a href="/login">Go to sign in</a></p></div>')
   u=self.user()
   if not u:return self.send('Unauthorized',401)
   if not hmac.compare_digest(f.get('csrf',''),self.csrf()):return self.send('Invalid CSRF token',403)
