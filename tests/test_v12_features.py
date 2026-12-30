@@ -80,6 +80,22 @@ class V12FeatureTests(unittest.TestCase):
         m = re.search(r'name="csrf" value="([^"]+)"', body)
         return m.group(1) if m else ''
 
+    def test_login_page_does_not_enumerate_tenants(self):
+        op = self.opener()  # unauthenticated
+        _, _, b = self.call(op, '/')
+        self.assertNotIn('Test Co', b)
+        self.assertNotIn('<select id="login-tenant"', b)
+        self.assertIn('Organization code', b)
+        self.assertIn('name="tenant"', b)
+        _, _, b = self.call(op, '/forgot-password')
+        self.assertNotIn('Test Co', b)
+        # typed code is case-insensitive and previous tenants still log in
+        op2 = self.opener()
+        s, _, _ = self.call(op2, '/login', {'tenant': 'TESTCO', 'username': 'admin', 'password': 'admin-password-123'})
+        self.assertEqual(s, 200)
+        _, _, b = self.call(op2, '/')
+        self.assertIn('admin', b)
+
     # -- announcements lifecycle ------------------------------------------
     def test_announcement_lifecycle_banner_and_read(self):
         admin = self.login('admin')

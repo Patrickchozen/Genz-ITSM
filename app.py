@@ -155,6 +155,7 @@ def tenant_db_path(tid):
   p=TENANT_DIR/r['db_file'] if not Path(r['db_file']).is_absolute() else Path(r['db_file']);ROUTES[tid]=p;return p
  return None
 def tenant_path_by_code(code):
+ code=str(code or '').strip().lower()
  try:
   with registry_conn() as c:r=c.execute('SELECT id,db_file FROM tenants WHERE code=?',(code,)).fetchone()
  except DB_ERRORS:r=None
@@ -947,7 +948,7 @@ class H(BaseHTTPRequestHandler):
   if path.path=='/signup/success':
    return self.page('Payment received','<div class="card"><p>Thank you - your payment is being confirmed. Your administrator invitation email will arrive shortly; activation completes as soon as Stripe confirms the payment.</p><p><a href="/login">Go to sign in</a></p></div>')
   if path.path=='/forgot-password':
-   body='<div class="card" style="max-width:470px;margin:48px auto"><h2>Reset your password</h2><p>Submit a request to your organization administrator. For security, your administrator will verify your identity before resetting your password.</p><form method="post" action="/forgot-password"><label>Organization</label><select name="tenant">'+tenant_options()+'</select><label>Username</label><input name="username" required maxlength="50" autocomplete="username"><p><button>Request password reset</button></p></form><p><a href="/login">Return to sign in</a></p></div>'
+   body='<div class="card" style="max-width:470px;margin:48px auto"><h2>Reset your password</h2><p>Submit a request to your organization administrator. For security, your administrator will verify your identity before resetting your password.</p><form method="post" action="/forgot-password"><label>Organization code</label><input name="tenant" required maxlength="40" placeholder="e.g. acme-ltd"><label>Username</label><input name="username" required maxlength="50" autocomplete="username"><p><button>Request password reset</button></p></form><p><a href="/login">Return to sign in</a></p></div>'
    return self.page('Password assistance',body)
   if path.path=='/reset-password':
    token=q.get('token',[''])[0]
@@ -979,7 +980,7 @@ class H(BaseHTTPRequestHandler):
    @media(max-width:720px){.genz-login-shell{grid-template-columns:1fr}.genz-login-hero{padding:26px}.genz-login-logo{width:220px}.genz-login-hero h2{font-size:25px;margin:10px 0 5px}.genz-login-panel{padding:30px}}
    @media(prefers-reduced-motion:reduce){.genz-login-logo{transition:none}}
    </style>"""
-   body=login_css+'<div class="genz-login-shell"><section class="genz-login-hero"><a href="/" aria-label="Genz ITSM home"><img class="genz-login-logo" src="/genz-logo.png" alt="Genz Technology Centre logo"></a><h2>Smarter IT service management.</h2><p>Manage service requests, assets, approvals and knowledge securely in one place.</p></section><section class="genz-login-panel"><h2>Welcome back</h2><p>Sign in to your organization workspace.</p><form method="post" action="/login"><label for="login-tenant">Organization</label><select id="login-tenant" name="tenant" required>'+tenant_options()+'</select><label for="login-user">Username</label><input id="login-user" name="username" autocomplete="username" required maxlength="50"><label for="login-password">Password</label><input id="login-password" type="password" name="password" autocomplete="current-password" required><button type="submit">Sign in securely</button></form><p style="text-align:right;margin-top:14px"><a href="/forgot-password">Forgot password?</a></p><p style="text-align:center;margin-top:10px">New organization? <a href="/signup">Sign up</a></p><p class="login-note">Authorized users only · Genz Universal ITSM</p></section></div>'
+   body=login_css+'<div class="genz-login-shell"><section class="genz-login-hero"><a href="/" aria-label="Genz ITSM home"><img class="genz-login-logo" src="/genz-logo.png" alt="Genz Technology Centre logo"></a><h2>Smarter IT service management.</h2><p>Manage service requests, assets, approvals and knowledge securely in one place.</p></section><section class="genz-login-panel"><h2>Welcome back</h2><p>Sign in to your organization workspace.</p><form method="post" action="/login"><label for="login-tenant">Organization code</label><input id="login-tenant" name="tenant" required maxlength="40" placeholder="e.g. acme-ltd" autocomplete="organization"><label for="login-user">Username</label><input id="login-user" name="username" autocomplete="username" required maxlength="50"><label for="login-password">Password</label><input id="login-password" type="password" name="password" autocomplete="current-password" required><button type="submit">Sign in securely</button></form><p style="text-align:right;margin-top:14px"><a href="/forgot-password">Forgot password?</a></p><p style="text-align:center;margin-top:10px">New organization? <a href="/signup">Sign up</a></p><p class="login-note">Authorized users only · Genz Universal ITSM</p></section></div>'
    return self.page('Sign in',body)
   t=u['tenant_id'];role=u['role']
   with conn() as c:
@@ -1803,7 +1804,7 @@ class H(BaseHTTPRequestHandler):
     _un=c.execute('SELECT username,role FROM users WHERE id=?',(r['user_id'],)).fetchone();registry_sync_member(r['tenant_id'],_un['username'],r['user_id'],_un['role'],1)
    return self.page('Account activated','<div class="card"><p>Your account is active.</p><a href="/login">Sign in</a></div>')
   if path=='/forgot-password':
-   tenant=(f.get('tenant') or '').strip();username=(f.get('username') or '').strip()[:50]
+   tenant=(f.get('tenant') or '').strip().lower();username=(f.get('username') or '').strip()[:50]
    generic='<div class="card"><p>If an account with a verified email address exists, a reset link will be sent. Please check your email.</p><a href="/login">Return to sign in</a></div>'
    base=os.environ.get('GENZ_PUBLIC_BASE_URL','').rstrip('/')
    if not (base.startswith('https://') or base.startswith('http://127.0.0.1:') or base.startswith('http://localhost:')):
@@ -1839,11 +1840,11 @@ class H(BaseHTTPRequestHandler):
    revoke_user_sessions(r['user_id'],r['tenant_id'])
    return self.page('Password updated','<div class="card"><p>Your password has been updated. You can now sign in.</p><a href="/login">Sign in</a></div>')
   if path=='/login':
-   throttle_key=(f.get('tenant') or '',f.get('username') or '',self.client_address[0] if self.client_address else '')
+   throttle_key=((f.get('tenant') or '').strip().lower(),f.get('username') or '',self.client_address[0] if self.client_address else '')
    if login_throttled(throttle_key):return self.page('Sign in failed','<p class="err">Too many sign-in attempts. Wait a few minutes and try again.</p><a href="/login">Try again</a>')
    set_tenant_context(code=f.get('tenant'))
    if PG_MODE and not tenant_path_by_code(f.get('tenant')):login_failed(throttle_key);return self.page('Sign in failed','<p class="err">Invalid credentials.</p><a href="/login">Try again</a>')
-   with conn() as c:r=c.execute('SELECT u.* FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE t.name=? AND u.username=? AND NOT EXISTS (SELECT 1 FROM tenant_subscriptions s WHERE s.tenant_id=t.id AND s.status<>?)',(f.get('tenant'),f.get('username'),'active')).fetchone()
+   with conn() as c:r=c.execute('SELECT u.* FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE t.name=? AND u.username=? AND NOT EXISTS (SELECT 1 FROM tenant_subscriptions s WHERE s.tenant_id=t.id AND s.status<>?)',((f.get('tenant') or '').strip().lower(),f.get('username'),'active')).fetchone()
    if not r or not tenant_active(r['tenant_id']) or not r['active'] or not check(f.get('password',''),r['password']):login_failed(throttle_key);return self.page('Sign in failed','<p class="err">Invalid credentials.</p><a href="/login">Try again</a>')
    LOGIN_FAILS.pop(throttle_key,None)
    _mfa=False
