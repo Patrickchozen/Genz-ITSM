@@ -8,3 +8,8 @@ tenant_dbs/
 .env
 deploy/genz.env
 *.log
+# Local incremental-update artifacts (backups + one-shot patch scripts)
+app_before_*.py
+genz_v*_update.py
+genz_v*_error_fix.py
+Updates from Copilot*.txt
