@@ -957,10 +957,12 @@ class H(BaseHTTPRequestHandler):
      rows=c.execute('SELECT a.*,l.starts_at,l.expires_at,l.active FROM announcements a JOIN announcement_lifecycle l ON l.tenant_id=a.tenant_id AND l.announcement_id=a.id WHERE a.tenant_id=? ORDER BY a.id DESC',(t,)).fetchall()
     else:
      rows=c.execute('SELECT a.*,l.starts_at,l.expires_at,l.active FROM announcements a JOIN announcement_lifecycle l ON l.tenant_id=a.tenant_id AND l.announcement_id=a.id WHERE a.tenant_id=? AND l.active=1 AND l.starts_at<=? AND l.expires_at>? ORDER BY a.id DESC',(t,now(),now())).fetchall()
+    read_ids={r['announcement_id'] for r in c.execute('SELECT announcement_id FROM announcement_reads WHERE user_id=?',(u['id'],)).fetchall()}
     body='<div class="card"><h2>Organisation announcements</h2></div>'
     for a in rows:
      expired=a['expires_at']<=now()
      body+='<div class="card"><h3>'+esc(a['title'])+'</h3><p>'+esc(a['body'])+'</p><p class="muted">Valid until '+esc(a['expires_at'])+' UTC · '+('Expired' if expired else 'Inactive' if not a['active'] else 'Active')+'</p>'
+     if a['id'] not in read_ids:body+='<form method="post" action="/announcements/read">'+self.token()+'<input type="hidden" name="id" value="'+str(a['id'])+'"><button>Mark read</button></form>'
      if manage:
       body+='<form method="post" action="/announcements/update">'+self.token()+'<input type="hidden" name="id" value="'+str(a['id'])+'"><label>Title</label><input name="title" maxlength="160" required value="'+esc(a['title'])+'"><label>Message</label><textarea name="body" maxlength="4000" required>'+esc(a['body'])+'</textarea><label>Valid from (UTC)</label><input type="date" name="starts" value="'+esc(a['starts_at'][:10])+'" required><label>Valid through (UTC)</label><input type="date" name="expires" value="'+esc(a['expires_at'][:10])+'" required><label>Status</label><select name="active">'+options([('1','Active / Reactivate'),('0','Inactive')],a['active'])+'</select><button>Save announcement</button></form>'
      body+='</div>'
@@ -1915,38 +1917,38 @@ class H(BaseHTTPRequestHandler):
     else:return self.send('Archive reason required or invalid action',400)
     self.audit_change(c,u,action,'knowledge',a['id'],{}, {'reason':reason})
     return self.redirect('/knowledge/quality')
-  if path in ('/knowledge/improvements','/knowledge/improvements/manage'):
-   knowledge_governance_schema(c)
-   if path=='/knowledge/improvements':
-    article=c.execute("SELECT id FROM knowledge_articles WHERE id=? AND tenant_id=? AND status='Published'",(f.get('article_id'),t)).fetchone()
-    if not article:return self.send('Article not found',404)
-    reason=f.get('reason','')
-    details=f.get('details','').strip()[:2000]
-    if reason not in ('Outdated','Incorrect','Unclear','Missing information') or not details:return self.send('Invalid improvement request',400)
-    c.execute('INSERT INTO knowledge_improvements(tenant_id,article_id,reported_by,reason,details,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',(t,article['id'],u['id'],reason,details,now(),now()))
-   else:
-    if not self.can(c,u,'knowledge.edit'):return self.denied('Knowledge Improvements')
-    r=c.execute('SELECT * FROM knowledge_improvements WHERE id=? AND tenant_id=?',(f.get('id'),t)).fetchone()
-    if not r:return self.send('Not found',404)
-    state=f.get('state','')
-    if state not in ('Submitted','Assigned','In Review','Awaiting Approval','Completed','Rejected'):return self.send('Invalid state',400)
-    assignee=f.get('assigned_to','')
-    if assignee and not c.execute('SELECT 1 FROM users WHERE id=? AND tenant_id=? AND active=1',(assignee,t)).fetchone():return self.send('Invalid assignee',400)
-    revision=f.get('revision_id','').strip()
-    if state=='Completed':
-     linked=c.execute("SELECT 1 FROM knowledge_review_requests WHERE id=? AND tenant_id=? AND article_id=? AND state='Approved'",(revision,t,r['article_id'])).fetchone() if revision.isdigit() else None
-     if not linked:return self.send('An approved article revision is required before completion',400)
-    c.execute('UPDATE knowledge_improvements SET state=?,assigned_to=?,revision_id=?,updated_at=? WHERE id=? AND tenant_id=?',(state,int(assignee) if assignee else None,int(revision) if revision.isdigit() else None,now(),r['id'],t))
-    self.audit(c,u,'knowledge_improvement_update','knowledge',r['article_id'])
-   if path=='/knowledge/improvements/manage':
-    changed=c.execute('SELECT reported_by,assigned_to,state,article_id FROM knowledge_improvements WHERE tenant_id=? AND id=?',(t,f.get('id'))).fetchone()
-    if changed:
-     recipients={changed['reported_by']}
-     if changed['assigned_to']:recipients.add(changed['assigned_to'])
-     for recipient in recipients:
-      if recipient!=u['id'] and c.execute('SELECT 1 FROM users WHERE tenant_id=? AND id=? AND active=1',(t,recipient)).fetchone():
-       c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(t,recipient,'Knowledge improvement #'+str(f.get('id'))+' is now '+changed['state'],now(),'/knowledge/improvements'))
-   return self.redirect('/knowledge/improvements')
+   if path in ('/knowledge/improvements','/knowledge/improvements/manage'):
+    knowledge_governance_schema(c)
+    if path=='/knowledge/improvements':
+     article=c.execute("SELECT id FROM knowledge_articles WHERE id=? AND tenant_id=? AND status='Published'",(f.get('article_id'),t)).fetchone()
+     if not article:return self.send('Article not found',404)
+     reason=f.get('reason','')
+     details=f.get('details','').strip()[:2000]
+     if reason not in ('Outdated','Incorrect','Unclear','Missing information') or not details:return self.send('Invalid improvement request',400)
+     c.execute('INSERT INTO knowledge_improvements(tenant_id,article_id,reported_by,reason,details,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',(t,article['id'],u['id'],reason,details,now(),now()))
+    else:
+     if not self.can(c,u,'knowledge.edit'):return self.denied('Knowledge Improvements')
+     r=c.execute('SELECT * FROM knowledge_improvements WHERE id=? AND tenant_id=?',(f.get('id'),t)).fetchone()
+     if not r:return self.send('Not found',404)
+     state=f.get('state','')
+     if state not in ('Submitted','Assigned','In Review','Awaiting Approval','Completed','Rejected'):return self.send('Invalid state',400)
+     assignee=f.get('assigned_to','')
+     if assignee and not c.execute('SELECT 1 FROM users WHERE id=? AND tenant_id=? AND active=1',(assignee,t)).fetchone():return self.send('Invalid assignee',400)
+     revision=f.get('revision_id','').strip()
+     if state=='Completed':
+      linked=c.execute("SELECT 1 FROM knowledge_review_requests WHERE id=? AND tenant_id=? AND article_id=? AND state='Approved'",(revision,t,r['article_id'])).fetchone() if revision.isdigit() else None
+      if not linked:return self.send('An approved article revision is required before completion',400)
+     c.execute('UPDATE knowledge_improvements SET state=?,assigned_to=?,revision_id=?,updated_at=? WHERE id=? AND tenant_id=?',(state,int(assignee) if assignee else None,int(revision) if revision.isdigit() else None,now(),r['id'],t))
+     self.audit(c,u,'knowledge_improvement_update','knowledge',r['article_id'])
+    if path=='/knowledge/improvements/manage':
+     changed=c.execute('SELECT reported_by,assigned_to,state,article_id FROM knowledge_improvements WHERE tenant_id=? AND id=?',(t,f.get('id'))).fetchone()
+     if changed:
+      recipients={changed['reported_by']}
+      if changed['assigned_to']:recipients.add(changed['assigned_to'])
+      for recipient in recipients:
+       if recipient!=u['id'] and c.execute('SELECT 1 FROM users WHERE tenant_id=? AND id=? AND active=1',(t,recipient)).fetchone():
+        c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(t,recipient,'Knowledge improvement #'+str(f.get('id'))+' is now '+changed['state'],now(),'/knowledge/improvements'))
+    return self.redirect('/knowledge/improvements')
    if path=='/knowledge/governance':
     if not self.can(c,u,'knowledge.edit'):return self.denied('Knowledge Governance')
     knowledge_governance_schema(c)
