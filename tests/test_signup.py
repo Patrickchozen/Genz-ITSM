@@ -4,6 +4,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.pop('GENZ_DATABASE_URL', None)
 import app
 
+class SignupEnabledTests(unittest.TestCase):
+    def setUp(self):
+        self.old = os.environ.pop('GENZ_SIGNUP_ENABLED', None)
+    def tearDown(self):
+        os.environ.pop('GENZ_SIGNUP_ENABLED', None)
+        if self.old is not None:
+            os.environ['GENZ_SIGNUP_ENABLED'] = self.old
+    def test_enabled_by_default(self):
+        self.assertTrue(app.signup_enabled())
+    def test_disabled_only_when_zero(self):
+        os.environ['GENZ_SIGNUP_ENABLED'] = '0'
+        self.assertFalse(app.signup_enabled())
+        os.environ['GENZ_SIGNUP_ENABLED'] = '1'
+        self.assertTrue(app.signup_enabled())
+
 class SignupValidationTests(unittest.TestCase):
     def test_valid(self):
         self.assertIsNone(app._signup_error('acme-ltd', 'Acme Ltd', 'a@b.com', 'boss', 'Retail', 'Trial'))

@@ -443,6 +443,7 @@ SIGNUP_INDUSTRIES={
  'Healthcare':['Clinical Systems','Medical Device IT','User Access','Network Support'],
  'Education':['Classroom IT','Student Accounts','Learning Platform','Network Support'],
  'NGO':['Field Connectivity','Device Support','Account Access','Reporting Systems']}
+def signup_enabled():return os.environ.get('GENZ_SIGNUP_ENABLED','1')!='0'
 def _signup_error(code,name,email,admin,industry,plan):
  if not code or len(code)>40 or not all(ch.isascii() and (ch.islower() or ch.isdigit() or ch=='-') for ch in code):return 'Organization code must be lowercase letters, digits or hyphens (max 40).'
  if not name or len(name)>120:return 'Organization name is required (max 120).'
@@ -938,7 +939,7 @@ class H(BaseHTTPRequestHandler):
    if not r:return self.page('Invitation expired','<div class="card"><p>Invitation is invalid or expired. Contact your platform administrator.</p></div>')
    return self.page('Activate tenant administrator','<div class="card" style="max-width:520px"><h2>Set your administrator password</h2><form method="post" action="/tenant-activate"><input type="hidden" name="token" value="'+esc(token)+'"><label>New password (12 characters minimum)</label><input type="password" name="password" minlength="12" required><label>Confirm password</label><input type="password" name="confirm" minlength="12" required><button>Activate account</button></form></div>')
   if path.path=='/signup':
-   if os.environ.get('GENZ_SIGNUP_ENABLED','')!='1':return self.page('Registration closed','<div class="card"><p>Self-serve registration is currently closed. Contact Genz Technology Centre to open an organization workspace.</p></div>')
+   if not signup_enabled():return self.page('Registration closed','<div class="card"><p>Self-serve registration is currently closed. Contact Genz Technology Centre to open an organization workspace.</p></div>')
    _plans=options([(x,x+(' - free 14-day trial' if x=='Trial' else ' - $'+str(PLAN_PRICES_CENTS[x]//100)+'/month')) for x in PLAN_PRICES_CENTS])
    _inds=options([(x,x) for x in SIGNUP_INDUSTRIES])
    body='<div class="card" style="max-width:560px;margin:40px auto"><h2>Create your organization</h2><p class="muted">Trial workspaces activate immediately. Paid plans continue to secure Stripe checkout and activate after payment confirmation.</p><form method="post" action="/signup"><label>Organization name</label><input name="name" required maxlength="120"><label>Organization code (used at sign-in)</label><input name="code" required maxlength="40" placeholder="e.g. acme-ltd"><label>Industry</label><select name="industry">'+_inds+'</select><label>Plan</label><select name="plan">'+_plans+'</select><label>Administrator username</label><input name="admin" required maxlength="50" autocomplete="username"><label>Administrator email</label><input type="email" name="email" required maxlength="254"><p><button>Create workspace</button></p></form><p><a href="/login">Return to sign in</a></p></div>'
@@ -978,7 +979,7 @@ class H(BaseHTTPRequestHandler):
    @media(max-width:720px){.genz-login-shell{grid-template-columns:1fr}.genz-login-hero{padding:26px}.genz-login-logo{width:220px}.genz-login-hero h2{font-size:25px;margin:10px 0 5px}.genz-login-panel{padding:30px}}
    @media(prefers-reduced-motion:reduce){.genz-login-logo{transition:none}}
    </style>"""
-   body=login_css+'<div class="genz-login-shell"><section class="genz-login-hero"><a href="/" aria-label="Genz ITSM home"><img class="genz-login-logo" src="/genz-logo.png" alt="Genz Technology Centre logo"></a><h2>Smarter IT service management.</h2><p>Manage service requests, assets, approvals and knowledge securely in one place.</p></section><section class="genz-login-panel"><h2>Welcome back</h2><p>Sign in to your organization workspace.</p><form method="post" action="/login"><label for="login-tenant">Organization</label><select id="login-tenant" name="tenant" required>'+tenant_options()+'</select><label for="login-user">Username</label><input id="login-user" name="username" autocomplete="username" required maxlength="50"><label for="login-password">Password</label><input id="login-password" type="password" name="password" autocomplete="current-password" required><button type="submit">Sign in securely</button></form><p style="text-align:right;margin-top:14px"><a href="/forgot-password">Forgot password?</a></p><p class="login-note">Authorized users only · Genz Universal ITSM</p></section></div>'
+   body=login_css+'<div class="genz-login-shell"><section class="genz-login-hero"><a href="/" aria-label="Genz ITSM home"><img class="genz-login-logo" src="/genz-logo.png" alt="Genz Technology Centre logo"></a><h2>Smarter IT service management.</h2><p>Manage service requests, assets, approvals and knowledge securely in one place.</p></section><section class="genz-login-panel"><h2>Welcome back</h2><p>Sign in to your organization workspace.</p><form method="post" action="/login"><label for="login-tenant">Organization</label><select id="login-tenant" name="tenant" required>'+tenant_options()+'</select><label for="login-user">Username</label><input id="login-user" name="username" autocomplete="username" required maxlength="50"><label for="login-password">Password</label><input id="login-password" type="password" name="password" autocomplete="current-password" required><button type="submit">Sign in securely</button></form><p style="text-align:right;margin-top:14px"><a href="/forgot-password">Forgot password?</a></p><p style="text-align:center;margin-top:10px">New organization? <a href="/signup">Sign up</a></p><p class="login-note">Authorized users only · Genz Universal ITSM</p></section></div>'
    return self.page('Sign in',body)
   t=u['tenant_id'];role=u['role']
   with conn() as c:
@@ -1886,7 +1887,7 @@ class H(BaseHTTPRequestHandler):
     sid=create_session(_uid,_tid);return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
 
   if path=='/signup':
-    if os.environ.get('GENZ_SIGNUP_ENABLED','')!='1':return self.send('Registration is closed',403)
+    if not signup_enabled():return self.send('Registration is closed',403)
     _code=(f.get('code') or '').strip().lower();_name=(f.get('name') or '').strip();_email=(f.get('email') or '').strip().lower();_admin=(f.get('admin') or '').strip();_industry=f.get('industry') or 'General';_plan=f.get('plan') or 'Trial'
     _err=_signup_error(_code,_name,_email,_admin,_industry,_plan);_skey=('signup',_code,self.client_address[0] if self.client_address else '')
     if _err:login_failed(_skey);return self.send(_err,400)
