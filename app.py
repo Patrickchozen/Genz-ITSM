@@ -393,6 +393,28 @@ main details{border:1px solid #dbe8f7;border-radius:10px;padding:11px 14px;margi
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media print{header{display:none!important}body{background:#fff}.card{box-shadow:none!important;break-inside:avoid}main{margin:0;max-width:none}table{min-width:0}}
 
+
+/* GENZ_DARK_MODE */
+[data-theme="dark"]{--ink:#e2e8f0;--muted:#94a3b8;--border:#334155;--blue:#60a5fa;--cyan:#2dd4bf;--navy:#f1f5f9}
+[data-theme="dark"] body{background:#0f172a!important;color:#e2e8f0}
+[data-theme="dark"] header{background:#0f172a!important;border-bottom:1px solid #1e293b}
+[data-theme="dark"] header nav>a,[data-theme="dark"] header nav>details>summary{color:#cbd5e1!important}
+[data-theme="dark"] .card{background:#1e293b!important;border-color:#334155}
+[data-theme="dark"] .card h2,[data-theme="dark"] .card h3,[data-theme="dark"] main>h1{color:#f1f5f9}
+[data-theme="dark"] table{background:#1e293b}
+[data-theme="dark"] th{background:#0f172a;color:#cbd5e1}
+[data-theme="dark"] td,[data-theme="dark"] th{border-color:#334155}
+[data-theme="dark"] tr:nth-child(even) td{background:#16233a}
+[data-theme="dark"] tr:hover td{background:#24344d}
+[data-theme="dark"] input,select,textarea{background:#0f172a;color:#e2e8f0;border-color:#475569}
+[data-theme="dark"] .muted{color:#94a3b8}
+[data-theme="dark"] .pill{background:#064e3b;color:#a7f3d0;border-color:#065f46}
+[data-theme="dark"] button,.btn{background:#2563eb;border-color:#1d4ed8}
+[data-theme="dark"] main a{color:#93c5fd}
+[data-theme="dark"] .err{color:#fecaca;background:#450a0a}
+[data-theme="dark"] main details{background:#16233a;border-color:#334155}
+header select#genz-theme{background:#ffffff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:4px 6px}
+[data-theme="dark"] header select#genz-theme{background:#1e293b;color:#e2e8f0;border-color:#475569}
 </style>'''
 def donut(title,counts,colors,links):
  total=sum(counts.values());pos=0;stops=[]
@@ -878,11 +900,16 @@ class H(BaseHTTPRequestHandler):
   self.end_headers();self.wfile.write(body.encode() if isinstance(body,str) else body)
  def redirect(self,path,headers=None):self.send('',303,headers=[('Location',path)]+(headers or []))
  def page(self,title,body,u=None):
-  nav=(f'<nav><a href="/">Dashboard</a><details><summary>Tickets</summary><div class="asset-submenu"><a href="/tickets">Ticket Register</a><a href="/tickets/bulk">Bulk Ticket Management</a><a href="/tickets/new">New Ticket</a><a href="/approvals">Ticket Approvals</a><a href="/approval-performance">Approval Performance</a><a href="/approval-delegations">Delegations</a><a href="/assignment-groups">Assignment Groups</a><a href="/fulfilment">Fulfilment</a></div></details><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><details><summary>Reports</summary><div class="asset-submenu"><a href="/reports">Organisation Reports</a><a href="/my-reports">My Reports</a><a href="/agent-performance">Agent Performance</a></div></details><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/mfa/setup">Two-factor (MFA)</a></div></details><details><summary>Self Service</summary><div class="asset-submenu"><a href="/self-service">Self-Service Centre</a><a href="/catalogue">Service Requests</a><a href="/activity">Recent Activity</a><a href="/catalogue">Services</a><a href="/knowledge">Knowledge Base</a><a href="/knowledge/improvements">Knowledge Improvements</a></div></details><a href="/notifications">Notifications</a><a href="/tickets/new">Create New Ticket</a><a href="/global-search">Search</a><a href="/logout">Logout</a></nav>' if u else '')
+  _ck=SimpleCookie()
+  try:_ck.load(self.headers.get('Cookie',''))
+  except Exception:pass
+  _theme=_ck.get('genz-theme').value if _ck.get('genz-theme') else 'light'
+  if _theme not in ('light','dark'):_theme='light'
+  nav=(f'<nav><a href="/">Dashboard</a><details><summary>Tickets</summary><div class="asset-submenu"><a href="/tickets">Ticket Register</a><a href="/tickets/bulk">Bulk Ticket Management</a><a href="/tickets/new">New Ticket</a><a href="/approvals">Ticket Approvals</a><a href="/approval-performance">Approval Performance</a><a href="/approval-delegations">Delegations</a><a href="/assignment-groups">Assignment Groups</a><a href="/fulfilment">Fulfilment</a></div></details><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><details><summary>Reports</summary><div class="asset-submenu"><a href="/reports">Organisation Reports</a><a href="/my-reports">My Reports</a><a href="/agent-performance">Agent Performance</a></div></details><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/mfa/setup">Two-factor (MFA)</a></div></details><details><summary>Self Service</summary><div class="asset-submenu"><a href="/self-service">Self-Service Centre</a><a href="/catalogue">Service Requests</a><a href="/activity">Recent Activity</a><a href="/catalogue">Services</a><a href="/knowledge">Knowledge Base</a><a href="/knowledge/improvements">Knowledge Improvements</a></div></details><a href="/notification-actions">Action Centre</a><a href="/notifications">Notifications</a><a href="/tickets/new">Create New Ticket</a><a href="/global-search">Search</a><label style="color:#fff;font-size:13px">Theme <select id="genz-theme" aria-label="Site theme" style="width:auto;padding:4px 6px"><option value="light">Light</option><option value="dark">Dark</option></select></label><a href="/logout">Logout</a></nav>' if u else '')
   if u:
    with conn() as nc:unread=nc.execute('SELECT count(*) FROM notifications WHERE tenant_id=? AND user_id=? AND read_at IS NULL',(u['tenant_id'],u['id'])).fetchone()[0]
    nav=nav.replace('<a href="/notifications">Notifications</a>',f'<a href="/notifications">🔔 Notifications ({unread})</a>')
-  self.send('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' | Genz ITSM</title><link rel="icon" type="image/png" href="/genz-logo.png">'+CSS+'<style>.genz-brand{display:inline-flex;align-items:center;max-width:145px}.genz-brand img{max-width:100%;height:54px;object-fit:contain;transition:transform .2s ease}.genz-brand:hover img,.genz-brand:focus-visible img{transform:scale(1.12)}nav details{display:inline-block;position:relative;margin-left:12px}nav summary{cursor:pointer;color:white}nav details .asset-submenu{position:absolute;top:100%;left:0;background:#142b52;padding:10px;min-width:180px;z-index:5;box-shadow:0 3px 10px #0004}nav details .asset-submenu a{display:block;margin:8px 0;white-space:nowrap}</style><header><a class="genz-brand" href="/" aria-label="Genz ITSM home"><img src="/genz-logo.png" alt="Genz Technology Centre logo"></a>'+nav+'</header><main><h1>'+esc(title)+'</h1>'+body+'<p><button type="button" onclick="if(history.length>1)history.back();else location.assign(\'/\')">Return to previous page</button></p></main></html>')
+  self.send('<!doctype html><html lang="en"'+(f' data-theme="{_theme}"' if _theme=='dark' else '')+'><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' | Genz ITSM</title><link rel="icon" type="image/png" href="/genz-logo.png">'+CSS+'<style>.genz-brand{display:inline-flex;align-items:center;max-width:145px}.genz-brand img{max-width:100%;height:54px;object-fit:contain;transition:transform .2s ease}.genz-brand:hover img,.genz-brand:focus-visible img{transform:scale(1.12)}nav details{display:inline-block;position:relative;margin-left:12px}nav summary{cursor:pointer;color:white}nav details .asset-submenu{position:absolute;top:100%;left:0;background:#142b52;padding:10px;min-width:180px;z-index:5;box-shadow:0 3px 10px #0004}nav details .asset-submenu a{display:block;margin:8px 0;white-space:nowrap}</style><header><a class="genz-brand" href="/" aria-label="Genz ITSM home"><img src="/genz-logo.png" alt="Genz Technology Centre logo"></a>'+nav+'</header><main><h1>'+esc(title)+'</h1>'+body+'<p><button type="button" onclick="if(history.length>1)history.back();else location.assign(\'/\')">Return to previous page</button></p></main><script>var _ts=document.getElementById("genz-theme");if(_ts){_ts.value=document.documentElement.dataset.theme||"light";_ts.addEventListener("change",function(){if(this.value=="dark"){document.documentElement.dataset.theme="dark"}else{document.documentElement.removeAttribute("data-theme")}document.cookie="genz-theme="+this.value+";path=/;max-age=31536000;SameSite=Lax";});}</script></html>')
  def user(self):
   ck=SimpleCookie()
   try:ck.load(self.headers.get('Cookie',''))
@@ -1241,6 +1268,182 @@ class H(BaseHTTPRequestHandler):
     body='<div class="card"><table><tr><th>Service</th><th>Description</th></tr>'+''.join(f'<tr><td><a href="/catalogue/service/{x["id"]}">{esc(x["service_name"])}</a></td><td>{esc(x["description"])}</td></tr>' for x in rows)+'</table></div>'
     if role=='admin':body+='<div class="card"><form method="post" action="/catalogue">'+self.token()+'<label>Service name</label><input name="service_name" required><label>Description</label><textarea name="description"></textarea><p><button>Add service</button></p></form></div>'
     return self.page('Service Catalogue',body,u)
+   if path.path=='/workflow-records':
+    # Phase 10.24: read-only tenant-scoped workflow records, not notification counts.
+    kind=q.get('type',['approvals'])[0]
+    state=q.get('state',['pending'])[0]
+    if kind not in ('approvals','fulfilment'):kind='approvals'
+    if state not in ('pending','completed','all'):state='pending'
+    done_states=('approved','rejected') if kind=='approvals' else ('completed',)
+    rows=[]
+    if kind=='approvals':
+     if u['role']=='requester':
+      rows=c.execute('SELECT a.id,a.state,a.ticket_id,k.title FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? AND k.requester_id=? ORDER BY a.id DESC LIMIT 200',(t,u['id'])).fetchall()
+     elif self.can(c,u,'approvals.view'):
+      rows=c.execute('SELECT a.id,a.state,a.ticket_id,k.title FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? ORDER BY a.id DESC LIMIT 200',(t,)).fetchall()
+    else:
+     # The fulfilment schema is additive and may be absent in older databases.
+     tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()} if not PG_MODE else set()
+     if 'fulfilment_tasks' in tables:
+      if u['role']=='admin':
+       rows=c.execute('SELECT f.id,f.state,f.ticket_id,k.title FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id WHERE f.tenant_id=? ORDER BY f.id DESC LIMIT 200',(t,)).fetchall()
+      elif u['role']=='requester':
+       rows=c.execute('SELECT f.id,f.state,f.ticket_id,k.title FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id WHERE f.tenant_id=? AND k.requester_id=? ORDER BY f.id DESC LIMIT 200',(t,u['id'])).fetchall()
+      elif 'fulfilment_task_assignments' in tables:
+       rows=c.execute('SELECT DISTINCT f.id,f.state,f.ticket_id,k.title FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id JOIN fulfilment_task_assignments a ON a.task_id=f.id AND a.tenant_id=f.tenant_id WHERE f.tenant_id=? AND a.assignee_id=? ORDER BY f.id DESC LIMIT 200',(t,u['id'])).fetchall()
+    rows=[r for r in rows if state=='all' or ((str(r['state']).lower() in done_states)==(state=='completed'))]
+    body='<div class="card"><h2>Workflow records</h2><p class="muted">Showing up to 200 accessible records. These are actual workflow records, not notifications. Ticket details enforce their own access checks.</p>'
+    for group in ('approvals','fulfilment'):
+     body+='<p>'+esc(group.title())+': '+' '.join('<a class="btn" href="/workflow-records?type='+group+'&amp;state='+v+'">'+v.title()+'</a>' for v in ('pending','completed','all'))+'</p>'
+    body+='<table><tr><th>ID</th><th>Ticket</th><th>Workflow state</th><th>Action</th></tr>'
+    for r in rows:
+     body+='<tr><td>'+str(r['id'])+'</td><td>'+esc(r['title'])+'</td><td>'+esc(r['state'])+'</td><td><a href="/tickets/'+str(r['ticket_id'])+'">View ticket</a></td></tr>'
+    if not rows:body+='<tr><td colspan="4">No accessible matching records.</td></tr>'
+    body+='</table><p><a href="/notification-actions">Return to Action Centre</a></p></div>'
+    return self.page('Workflow Records',body,u)
+   if path.path=='/notification-actions':
+    # Read-only, user- and tenant-scoped action centre. No cross-user aggregation.
+    selected=q.get('status',['unread'])[0]
+    if selected not in ('all','unread','read'):selected='unread'
+    category=q.get('category',['all'])[0]
+    if category not in ('all','tickets','approvals','assets','fulfilment','other'):category='all'
+    records=c.execute('SELECT id,message,created_at,read_at,target_url FROM notifications WHERE tenant_id=? AND user_id=? ORDER BY id DESC LIMIT 250',(t,u['id'])).fetchall()
+    def action_category(target):
+     target=urllib.parse.urlsplit(target or '').path
+     if target.startswith('/tickets'):return 'tickets'
+     if target.startswith(('/approvals','/approval-')):return 'approvals'
+     if target.startswith(('/assets','/asset-','/change-requests','/serial-corrections')):return 'assets'
+     if target.startswith('/fulfilment'):return 'fulfilment'
+     return 'other'
+    # Enrich only exact ticket destinations, using tenant-scoped records.
+    # Unknown destinations never receive an invented priority or deadline.
+    ticket_info={}
+    for notice in records:
+     dest=urllib.parse.urlsplit(notice['target_url'] or '').path
+     parts=dest.split('/')
+     if len(parts)==3 and parts[1]=='tickets' and parts[2].isdigit():
+      tid=int(parts[2])
+      if tid not in ticket_info:
+       ticket_info[tid]=c.execute('SELECT priority,status,due_at,assignee_id,requester_id FROM tickets WHERE tenant_id=? AND id=?',(t,tid)).fetchone()
+    owners={r['id']:r['username'] for r in c.execute('SELECT id,username FROM users WHERE tenant_id=?',(t,)).fetchall()}
+    def ticket_context(notice):
+     dest=urllib.parse.urlsplit(notice['target_url'] or '').path.split('/')
+     if len(dest)!=3 or dest[1]!='tickets' or not dest[2].isdigit():return ('Not specified','Not specified','Not specified','Not specified')
+     info=ticket_info.get(int(dest[2]))
+     if not info:return ('Unavailable','Unavailable','Unavailable','Unavailable')
+     # Only reveal ticket attributes to its requester or authorised ticket staff.
+     if info['requester_id']!=u['id'] and not self.can(c,u,'ticket.manage'):
+      return ('Restricted','Restricted','Restricted','Restricted')
+     state=info['status'] or 'Unknown'
+     due=info['due_at'] or ''
+     overdue='Yes' if due and due < now() and state.lower() not in ('resolved','closed','cancelled') else 'No' if due else 'Not specified'
+     return (info['priority'] or 'Not specified',state,overdue,owners.get(info['assignee_id'],'Unassigned') if info['assignee_id'] else 'Unassigned')
+    priority_filter=q.get('priority',['all'])[0]
+    if priority_filter not in ('all','Critical','High','Medium','Low'):priority_filter='all'
+    queue_filter=q.get('queue',['all'])[0]
+    if queue_filter not in ('all','outstanding','completed','overdue'):queue_filter='all'
+    overdue_filter=q.get('overdue',['all'])[0]
+    if overdue_filter not in ('all','yes','no'):overdue_filter='all'
+    totals={'all':len(records),'unread':sum(not x['read_at'] for x in records),'read':sum(bool(x['read_at']) for x in records)}
+    visible=[x for x in records if (selected=='all' or (not x['read_at'])==(selected=='unread')) and (category=='all' or action_category(x['target_url'])==category)]
+    visible=[x for x in visible if (priority_filter=='all' or ticket_context(x)[0]==priority_filter) and (overdue_filter=='all' or ticket_context(x)[2].lower()==overdue_filter)]
+    # Queue membership is based on actual linked ticket status, never read/unread state.
+    if queue_filter!='all':
+     def in_queue(x):
+      _,state,late,_=ticket_context(x)
+      if state in ('Not specified','Unavailable','Restricted'):return False
+      done=state.lower() in ('resolved','closed','cancelled')
+      return (queue_filter=='completed' and done) or (queue_filter=='outstanding' and not done) or (queue_filter=='overdue' and late=='Yes')
+     visible=[x for x in visible if in_queue(x)]
+    # Read-only workflow summary for the currently filtered, authorised notifications.
+    actionable=[(x,ticket_context(x)) for x in visible]
+    linked=[v for x,v in actionable if v[1] not in ('Not specified','Unavailable','Restricted')]
+    outstanding=sum(v[1].lower() not in ('closed','resolved','cancelled') for v in linked)
+    overdue_count=sum(v[2]=='Yes' for v in linked)
+    high_count=sum(v[0] in ('Critical','High') and v[1].lower() not in ('closed','resolved','cancelled') for v in linked)
+    completed=sum(v[1].lower() in ('closed','resolved','cancelled') for v in linked)
+    # Supplement ticket insights with a tenant-scoped approval workflow summary.
+    # This is an aggregate of approvals on tickets the user may view, not a
+    # notification-read count or a claim about who must approve next.
+    if u['role']=='requester':
+     approval_rows=c.execute('SELECT a.state,COUNT(*) AS n FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? AND k.requester_id=? GROUP BY a.state',(t,u['id'])).fetchall()
+    elif self.can(c,u,'approvals.view'):
+     approval_rows=c.execute('SELECT state,COUNT(*) AS n FROM approvals WHERE tenant_id=? GROUP BY state',(t,)).fetchall()
+    else:
+     approval_rows=[]
+    approval_counts={str(r['state']).lower():r['n'] for r in approval_rows}
+    approval_pending=approval_counts.get('pending',0)
+    approval_decided=sum(n for state,n in approval_counts.items() if state in ('approved','rejected'))
+    # Phase 10.20: record-backed, tenant-scoped asset and fulfilment summaries.
+    # A requester sees only records they initiated or tickets they requested.
+    # Tenant-wide aggregates are limited to administrators.
+    # Additive, idempotent repair of the original fulfilment schema for this tenant DB.
+    # Existing tables and records are preserved; no demo tasks are generated.
+    if not PG_MODE:
+     fulfilment_schema(c)
+    # Read-only schema detection: older tenant databases may not have fulfilment tables.
+    tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    has_asset='asset_approvals' in tables
+    has_fulfil='fulfilment_tasks' in tables
+    has_assignment='fulfilment_task_assignments' in tables
+    asset_rows=[]
+    fulfil_rows=[]
+    if has_asset:
+     if u['role']=='admin':
+      asset_rows=c.execute('SELECT state,COUNT(*) AS n FROM asset_approvals WHERE tenant_id=? GROUP BY state',(t,)).fetchall()
+     elif u['role']=='requester':
+      asset_rows=c.execute('SELECT state,COUNT(*) AS n FROM asset_approvals WHERE tenant_id=? AND requested_by=? GROUP BY state',(t,u['id'])).fetchall()
+    if has_fulfil:
+     if u['role']=='admin':
+      fulfil_rows=c.execute('SELECT state,COUNT(*) AS n FROM fulfilment_tasks WHERE tenant_id=? GROUP BY state',(t,)).fetchall()
+     elif u['role']=='requester':
+      fulfil_rows=c.execute('SELECT f.state,COUNT(*) AS n FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id WHERE f.tenant_id=? AND k.requester_id=? GROUP BY f.state',(t,u['id'])).fetchall()
+     elif has_assignment:
+      fulfil_rows=c.execute('SELECT f.state,COUNT(*) AS n FROM fulfilment_tasks f JOIN fulfilment_task_assignments a ON a.task_id=f.id AND a.tenant_id=f.tenant_id WHERE f.tenant_id=? AND a.assignee_id=? GROUP BY f.state',(t,u['id'])).fetchall()
+    asset_counts={str(r['state']).lower():r['n'] for r in asset_rows}
+    fulfil_counts={str(r['state']).lower():r['n'] for r in fulfil_rows}
+    asset_pending=asset_counts.get('pending',0) if has_asset else 'Not available'
+    asset_decided=(asset_counts.get('approved',0)+asset_counts.get('rejected',0)) if has_asset else 'Not available'
+    fulfil_available=has_fulfil and (u['role'] in ('admin','requester') or has_assignment)
+    fulfil_pending=fulfil_counts.get('pending',0) if fulfil_available else 'Not available'
+    fulfil_completed=fulfil_counts.get('completed',0) if fulfil_available else 'Not available'
+    # Phase 10.21: explain optional workflow availability without modifying the DB.
+    readiness=[('Asset approvals',has_asset, 'asset_approvals'),
+               ('Fulfilment tasks',has_fulfil, 'fulfilment_tasks'),
+               ('Fulfilment assignments',has_assignment, 'fulfilment_task_assignments')]
+    readiness_html='<div class="card"><h3>Workflow data readiness</h3><p class="muted">Read-only checks for optional tables in this tenant database. Missing tables do not mean zero tasks.</p><table><thead><tr><th>Workflow</th><th>Availability</th></tr></thead><tbody>'
+    for workflow,available,table_name in readiness:
+     _wlink={'Asset approvals':'/asset-approvals','Fulfilment tasks':'/fulfilment','Fulfilment assignments':'/fulfilment'}.get(workflow,'/notification-actions');readiness_html+='<tr><td><a href="'+_wlink+'">'+esc(workflow)+'</a></td><td>'+('Available' if available else 'Not configured')+'</td></tr>'
+    readiness_html+='</tbody></table><p class="muted">This page does not create tables or change workflow records. Access to individual actions remains permission-controlled.</p></div>'
+    body='<div class="card"><h2>My notification actions</h2><p class="muted">Only notifications assigned to your account in this organisation are shown. Open an item to view its authorised destination.</p>'
+    body+=readiness_html
+    body+='<div class="grid">'+''.join('<a class="widget-link card" href="'+href+'"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></a>' for label,value,href in (('Outstanding linked tickets',outstanding,'/notification-actions?status=all&queue=outstanding'),('Overdue linked tickets',overdue_count,'/notification-actions?status=all&queue=overdue'),('High/Critical outstanding',high_count,'/notification-actions?status=all&queue=outstanding'),('Completed linked tickets',completed,'/notification-actions?status=all&queue=completed')))+'</div>'
+    body+='<div class="grid"><a class="widget-link card" href="/approvals"><h3>Pending approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_pending)+'</p></a><a class="widget-link card" href="/approvals"><h3>Decided approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_decided)+'</p></a></div>'
+    body+='<div class="grid">'+''.join('<a class="widget-link card" href="'+href+'"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></a>' for label,value,href in (('Pending asset approvals',asset_pending,'/asset-approvals'),('Decided asset approvals',asset_decided,'/asset-approvals'),('Pending fulfilment tasks',fulfil_pending,'/fulfilment'),('Completed fulfilment tasks',fulfil_completed,'/fulfilment')))+'</div>'
+    body+='<p class="muted">Asset and fulfilment figures reflect workflow records, not notification read status. Not available means the supporting table is absent or the scope cannot be calculated. Administrators see tenant totals; requesters see their own requests; other staff see assigned fulfilment tasks only. <a href="/asset-approvals">Asset approvals</a> · <a href="/fulfilment">Fulfilment centre</a></p>'
+    body+='<p class="muted">Approval totals come from the approval workflow: requesters see approvals on their own tickets; authorised approval viewers see tenant totals. They do not represent unread notifications or individual assigned approval tasks.</p>'
+    body+='<p class="muted">Widgets count ticket-linked notifications in the current filtered list, not unique tickets or all organisation work.</p>'
+    body+='<div class="genz-context"><strong>Summary</strong> '+' '.join('<a href="/notification-actions?status='+key+'">'+key.title()+': '+str(totals[key])+'</a>' for key in ('all','unread','read'))+'</div>'
+    body+='<p>Category: '+' '.join('<a class="btn" href="/notification-actions?status='+selected+'&category='+cat+'">'+cat.title()+'</a>' for cat in ('all','tickets','approvals','assets','fulfilment','other'))+'</p>'
+    # Phase 10.23: per-user notification workflow queues; record access remains enforced by destination handlers.
+    workflow_counts={kind:sum(action_category(n['target_url'])==kind for n in records) for kind in ('tickets','approvals','assets','fulfilment','other')}
+    body+='<p><a class="btn" href="/workflow-records">Browse workflow records (approvals and fulfilment)</a></p>'
+    body+='<div class="card"><h3>Workflow notification queues</h3><p class="muted">Counts are notifications addressed to you, not workflow record totals. Open Action enforces destination permissions.</p><div class="grid">'
+    for kind in ('tickets','approvals','assets','fulfilment','other'):
+     body+='<div class="card"><strong>'+esc(kind.title())+'</strong><p>'+str(workflow_counts[kind])+' notifications</p><a class="btn" href="/notification-actions?category='+kind+'&amp;status=all">View queue</a></div>'
+    body+='</div><p>Workflow directories: <a href="/tickets">Tickets</a> · <a href="/approvals">Approvals</a> · <a href="/asset-approvals">Asset approvals</a> · <a href="/fulfilment">Fulfilment</a>. Directory permissions are checked when opened.</p></div>'
+    body+='<p>Priority: '+ ' '.join('<a class="btn" href="/notification-actions?status='+selected+'&category='+category+'&priority='+v+'">'+v+'</a>' for v in ('all','Critical','High','Medium','Low'))+'</p>'
+    body+='<p>Ticket action queue: '+ ' '.join('<a class="btn" href="/notification-actions?status=all&amp;category='+category+'&priority='+priority_filter+'&queue='+v+'">'+v.title()+'</a>' for v in ('all','outstanding','overdue','completed'))+'</p>'
+    body+='<p class="muted">Queue filters apply to authorised ticket-linked notifications only. Approval, asset and fulfilment workflows remain accessible through their existing action centres.</p>'
+    body+='<p>Overdue: '+ ' '.join('<a class="btn" href="/notification-actions?status='+selected+'&category='+category+'&priority='+priority_filter+'&queue='+queue_filter+'&overdue='+v+'">'+v.title()+'</a>' for v in ('all','yes','no'))+'</p>'
+    body+='<p class="muted">Priority, owner and overdue indicators are available for linked tickets only. Other workflows remain unspecified until verified.</p>'
+    body+='<div style="overflow-x:auto"><table><thead><tr><th>Notification</th><th>Category</th><th>Received</th><th>Status</th><th>Priority</th><th>Work status</th><th>Overdue</th><th>Responsible</th><th>Action</th></tr></thead><tbody>'
+    for x in visible:
+     priority,work_status,overdue,responsible=ticket_context(x)
+     body+='<tr><td>'+esc(x['message'])+'</td><td>'+esc(action_category(x['target_url']).title())+'</td><td>'+esc(x['created_at'])+'</td><td>'+('Read' if x['read_at'] else 'Unread')+'</td><td>'+esc(priority)+'</td><td>'+esc(work_status)+'</td><td>'+esc(overdue)+'</td><td>'+esc(responsible)+'</td><td><a class="btn" href="/notifications/open/'+str(x['id'])+'">Open action</a></td></tr>'
+    if not visible:body+='<tr><td colspan="9">No matching actions.</td></tr>'
+    body+='</tbody></table></div><p><a href="/notifications">Notification history</a></p></div>'
+    return self.page('Notification Action Centre',body,u)
    if path.path=='/notifications':
     # GENZ_V116_ACTION_CENTRE
     view=q.get('view',['all'])[0];kind=q.get('type',['all'])[0]

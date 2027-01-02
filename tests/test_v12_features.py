@@ -11,7 +11,8 @@ os.environ.pop('GENZ_DATABASE_URL', None)
 import app
 
 def today(days=0):
-    return (date.today() + timedelta(days=days)).isoformat()
+    from datetime import datetime, timezone
+    return (datetime.now(timezone.utc).date() + timedelta(days=days)).isoformat()
 
 class V12FeatureTests(unittest.TestCase):
     @classmethod
