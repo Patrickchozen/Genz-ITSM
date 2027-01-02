@@ -431,10 +431,10 @@ main a{color:#2563eb}
 th{background:#f1f5f9;color:#334155}
 .pill{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
 [data-theme="green"]{--blue:#059669;--cyan:#0d9488;--border:#d7e8dd}
-[data-theme="green"] body{background:#f6faf8!important}
-[data-theme="green"] header{background:#ffffff!important;border-bottom:2px solid #059669}
-[data-theme="green"] header nav>a,[data-theme="green"] header nav>details>summary{color:#14532d!important}
-[data-theme="green"] button,.btn{background:#059669;border-color:#047857}
+[data-theme="green"] body{background:#e9f6ef!important}
+[data-theme="green"] header{background:linear-gradient(110deg,#064e3b,#059669)!important;border-bottom:2px solid #064e3b}
+[data-theme="green"] header nav>a,[data-theme="green"] header nav>details>summary{color:#ffffff!important}
+[data-theme="green"] button,.btn{background:#059669!important;border-color:#047857}
 [data-theme="green"] main a{color:#047857}
 [data-theme="green"] th{background:#ecf7f1}
 [data-theme="green"] .pill{background:#e7f6ee;color:#065f46;border-color:#a7d8c2}
@@ -442,7 +442,7 @@ th{background:#f1f5f9;color:#334155}
 [data-theme="dark"] body{background:#0f172a!important;color:#e2e8f0}
 [data-theme="dark"] header{background:#0f172a!important;border-bottom:1px solid #1e293b}
 [data-theme="dark"] header nav>a,[data-theme="dark"] header nav>details>summary{color:#cbd5e1!important}
-[data-theme="dark"] .card{background:#1e293b;border-color:#334155}
+[data-theme="dark"] .card{background:#1e293b!important;border-color:#334155}
 [data-theme="dark"] .card h2,[data-theme="dark"] .card h3,[data-theme="dark"] main>h1{color:#f1f5f9}
 [data-theme="dark"] table{background:#1e293b}
 [data-theme="dark"] th{background:#0f172a;color:#cbd5e1}
@@ -1765,13 +1765,13 @@ class H(BaseHTTPRequestHandler):
                ('Fulfilment assignments',has_assignment, 'fulfilment_task_assignments')]
     readiness_html='<div class="card"><h3>Workflow data readiness</h3><p class="muted">Read-only checks for optional tables in this tenant database. Missing tables do not mean zero tasks.</p><table><thead><tr><th>Workflow</th><th>Availability</th></tr></thead><tbody>'
     for workflow,available,table_name in readiness:
-     readiness_html+='<tr><td>'+esc(workflow)+'</td><td>'+('Available' if available else 'Not configured')+'</td></tr>'
+     _wlink={'Asset approvals':'/asset-approvals','Fulfilment tasks':'/fulfilment','Fulfilment assignments':'/fulfilment'}.get(workflow,'/notification-actions');readiness_html+='<tr><td><a href="'+_wlink+'">'+esc(workflow)+'</a></td><td>'+('Available' if available else 'Not configured')+'</td></tr>'
     readiness_html+='</tbody></table><p class="muted">This page does not create tables or change workflow records. Access to individual actions remains permission-controlled.</p></div>'
     body='<div class="card"><h2>My notification actions</h2><p class="muted">Only notifications assigned to your account in this organisation are shown. Open an item to view its authorised destination.</p>'
     body+=readiness_html
-    body+='<div class="grid">'+''.join('<div class="card"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></div>' for label,value in (('Outstanding linked tickets',outstanding),('Overdue linked tickets',overdue_count),('High/Critical outstanding',high_count),('Completed linked tickets',completed)))+'</div>'
-    body+='<div class="grid"><div class="card"><h3>Pending approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_pending)+'</p></div><div class="card"><h3>Decided approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_decided)+'</p></div></div>'
-    body+='<div class="grid">'+''.join('<div class="card"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></div>' for label,value in (('Pending asset approvals',asset_pending),('Decided asset approvals',asset_decided),('Pending fulfilment tasks',fulfil_pending),('Completed fulfilment tasks',fulfil_completed)))+'</div>'
+    body+='<div class="grid">'+''.join('<a class="widget-link card" href="'+href+'"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></a>' for label,value,href in (('Outstanding linked tickets',outstanding,'/notification-actions?status=all&queue=outstanding'),('Overdue linked tickets',overdue_count,'/notification-actions?status=all&queue=overdue'),('High/Critical outstanding',high_count,'/notification-actions?status=all&queue=outstanding'),('Completed linked tickets',completed,'/notification-actions?status=all&queue=completed')))+'</div>'
+    body+='<div class="grid"><a class="widget-link card" href="/approvals"><h3>Pending approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_pending)+'</p></a><a class="widget-link card" href="/approvals"><h3>Decided approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_decided)+'</p></a></div>'
+    body+='<div class="grid">'+''.join('<a class="widget-link card" href="'+href+'"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></a>' for label,value,href in (('Pending asset approvals',asset_pending,'/asset-approvals'),('Decided asset approvals',asset_decided,'/asset-approvals'),('Pending fulfilment tasks',fulfil_pending,'/fulfilment'),('Completed fulfilment tasks',fulfil_completed,'/fulfilment')))+'</div>'
     body+='<p class="muted">Asset and fulfilment figures reflect workflow records, not notification read status. Not available means the supporting table is absent or the scope cannot be calculated. Administrators see tenant totals; requesters see their own requests; other staff see assigned fulfilment tasks only. <a href="/asset-approvals">Asset approvals</a> · <a href="/fulfilment">Fulfilment centre</a></p>'
     body+='<p class="muted">Approval totals come from the approval workflow: requesters see approvals on their own tickets; authorised approval viewers see tenant totals. They do not represent unread notifications or individual assigned approval tasks.</p>'
     body+='<p class="muted">Widgets count ticket-linked notifications in the current filtered list, not unique tickets or all organisation work.</p>'
@@ -1784,10 +1784,10 @@ class H(BaseHTTPRequestHandler):
     for kind in ('tickets','approvals','assets','fulfilment','other'):
      body+='<div class="card"><strong>'+esc(kind.title())+'</strong><p>'+str(workflow_counts[kind])+' notifications</p><a class="btn" href="/notification-actions?category='+kind+'&amp;status=all">View queue</a></div>'
     body+='</div><p>Workflow directories: <a href="/tickets">Tickets</a> · <a href="/approvals">Approvals</a> · <a href="/asset-approvals">Asset approvals</a> · <a href="/fulfilment">Fulfilment</a>. Directory permissions are checked when opened.</p></div>'
-    body+='<p>Priority: '+ ' '.join('<a class="btn" href="/notification-actions?priority='+v+'">'+v+'</a>' for v in ('all','Critical','High','Medium','Low'))+'</p>'
-    body+='<p>Ticket action queue: '+ ' '.join('<a class="btn" href="/notification-actions?status=all&amp;queue='+v+'">'+v.title()+'</a>' for v in ('all','outstanding','overdue','completed'))+'</p>'
+    body+='<p>Priority: '+ ' '.join('<a class="btn" href="/notification-actions?status='+selected+'&category='+category+'&priority='+v+'">'+v+'</a>' for v in ('all','Critical','High','Medium','Low'))+'</p>'
+    body+='<p>Ticket action queue: '+ ' '.join('<a class="btn" href="/notification-actions?status=all&amp;category='+category+'&priority='+priority_filter+'&queue='+v+'">'+v.title()+'</a>' for v in ('all','outstanding','overdue','completed'))+'</p>'
     body+='<p class="muted">Queue filters apply to authorised ticket-linked notifications only. Approval, asset and fulfilment workflows remain accessible through their existing action centres.</p>'
-    body+='<p>Overdue: '+ ' '.join('<a class="btn" href="/notification-actions?overdue='+v+'">'+v.title()+'</a>' for v in ('all','yes','no'))+'</p>'
+    body+='<p>Overdue: '+ ' '.join('<a class="btn" href="/notification-actions?status='+selected+'&category='+category+'&priority='+priority_filter+'&queue='+queue_filter+'&overdue='+v+'">'+v.title()+'</a>' for v in ('all','yes','no'))+'</p>'
     body+='<p class="muted">Priority, owner and overdue indicators are available for linked tickets only. Other workflows remain unspecified until verified.</p>'
     body+='<div style="overflow-x:auto"><table><thead><tr><th>Notification</th><th>Category</th><th>Received</th><th>Status</th><th>Priority</th><th>Work status</th><th>Overdue</th><th>Responsible</th><th>Action</th></tr></thead><tbody>'
     for x in visible:
