@@ -80,6 +80,7 @@ Outbound notification emails (ticket/comment alerts queued in `outbound_notifica
 
 ```cron
 */5 * * * * genz cd /opt/genz-itsm && set -a && . deploy/genz.env && set +a && python3 send_outbound_notifications.py >> /var/log/genz-outbound.log 2>&1
+*/5 * * * * genz cd /opt/genz-itsm && set -a && . deploy/genz.env && set +a && python3 send_webhooks.py >> /var/log/genz-webhooks.log 2>&1
 ```
 
 Keep the SQLite files (`genz_registry.sqlite3`, `tenant_dbs/`) as offline rollback until Postgres is verified in production.

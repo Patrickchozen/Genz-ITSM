@@ -224,6 +224,15 @@ CREATE TABLE IF NOT EXISTS sessions(sid_hash TEXT PRIMARY KEY,user_id INTEGER NO
 CREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,username TEXT,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);''')
 PG_DDL="CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY,name TEXT UNIQUE);\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),username TEXT NOT NULL,role TEXT NOT NULL,password TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, recovery_email TEXT, email_verified INTEGER NOT NULL DEFAULT 0,totp_secret TEXT,totp_enabled INTEGER NOT NULL DEFAULT 0,recovery_codes TEXT,UNIQUE(tenant_id,username));\nCREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),title TEXT NOT NULL,description TEXT,category TEXT NOT NULL DEFAULT 'General',priority TEXT NOT NULL DEFAULT 'Medium',status TEXT NOT NULL DEFAULT 'New',requester_id INTEGER NOT NULL REFERENCES users(id),assignee_id INTEGER REFERENCES users(id),asset_id INTEGER,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,due_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,ticket_id INTEGER NOT NULL REFERENCES tickets(id),author_id INTEGER NOT NULL REFERENCES users(id),body TEXT NOT NULL,internal INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS assets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),tag TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,location TEXT,status TEXT NOT NULL DEFAULT 'Active', created_by INTEGER REFERENCES users(id), condition TEXT, issued_to TEXT, issue_date TEXT, return_date TEXT, serial_number TEXT,UNIQUE(tenant_id,tag));\nCREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),ticket_id INTEGER NOT NULL REFERENCES tickets(id),state TEXT NOT NULL DEFAULT 'Pending',decided_by INTEGER REFERENCES users(id),decided_at TEXT);\nCREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,at TEXT NOT NULL);\nCREATE INDEX IF NOT EXISTS idx_ticket_tenant_status ON tickets(tenant_id,status);\nCREATE INDEX IF NOT EXISTS idx_asset_tenant ON assets(tenant_id);\nCREATE TABLE IF NOT EXISTS organization_settings(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',approval_required INTEGER NOT NULL DEFAULT 1,language TEXT NOT NULL DEFAULT 'en',timezone TEXT NOT NULL DEFAULT 'UTC',currency TEXT NOT NULL DEFAULT 'USD',date_format TEXT NOT NULL DEFAULT 'YYYY-MM-DD',audit_retention_days INTEGER NOT NULL DEFAULT 365,session_hours INTEGER NOT NULL DEFAULT 8,password_min_length INTEGER NOT NULL DEFAULT 12);\nCREATE TABLE IF NOT EXISTS tenant_subscriptions(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),plan TEXT NOT NULL DEFAULT 'Trial',status TEXT NOT NULL DEFAULT 'active',contact_email TEXT,created_at TEXT NOT NULL,renewal_date TEXT);\nCREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_provisioning(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL UNIQUE,template TEXT NOT NULL,provisioned_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS asset_approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL REFERENCES assets(id),requested_by INTEGER NOT NULL REFERENCES users(id),state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER REFERENCES users(id),decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS service_catalogue(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,service_name TEXT NOT NULL,description TEXT,active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL REFERENCES users(id),message TEXT NOT NULL,created_at TEXT NOT NULL,read_at TEXT, target_url TEXT);\nCREATE TABLE IF NOT EXISTS asset_types(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_locations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_movements(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,old_status TEXT,new_status TEXT,issued_to TEXT,issue_date TEXT,return_date TEXT,condition TEXT,notes TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS audit_details(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,before_json TEXT,after_json TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS departments(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS employees(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,department_id INTEGER REFERENCES departments(id),active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS asset_change_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,requested_by INTEGER NOT NULL,proposed_json TEXT NOT NULL,old_json TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER,decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS handover_forms(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,created_by INTEGER NOT NULL,recipient TEXT NOT NULL,extra_fields TEXT NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS user_permissions(tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,permission TEXT NOT NULL,allowed INTEGER NOT NULL,PRIMARY KEY(tenant_id,user_id,permission));\nCREATE TABLE IF NOT EXISTS knowledge_articles(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,visibility TEXT NOT NULL DEFAULT 'Internal',status TEXT NOT NULL DEFAULT 'Draft',created_by INTEGER NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS canned_responses(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created_by INTEGER NOT NULL);\nCREATE TABLE IF NOT EXISTS import_batches(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,created_at TEXT NOT NULL,imported INTEGER NOT NULL,errors TEXT);\nCREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,recipient_user_id INTEGER NOT NULL,channel TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Pending',created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS serial_correction_requests(id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, asset_id INTEGER NOT NULL, requested_by INTEGER NOT NULL, old_serial TEXT, proposed_serial TEXT, reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'Pending', decided_by INTEGER, decided_at TEXT, created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS password_reset_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',requested_at TEXT NOT NULL,handled_by INTEGER,handled_at TEXT);\nCREATE TABLE IF NOT EXISTS email_reset_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at INTEGER NOT NULL);"
 ANNOUNCE_DDL='''CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),title TEXT NOT NULL,body TEXT NOT NULL,created_by INTEGER NOT NULL REFERENCES users(id),created_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS announcement_reads(announcement_id INTEGER NOT NULL REFERENCES announcements(id),user_id INTEGER NOT NULL REFERENCES users(id),read_at TEXT NOT NULL,PRIMARY KEY(announcement_id,user_id));'''
+API_DDL='''CREATE TABLE IF NOT EXISTS api_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,scopes TEXT NOT NULL DEFAULT 'read',created_at TEXT NOT NULL,last_used_at TEXT,revoked_at TEXT);CREATE TABLE IF NOT EXISTS webhooks(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,url TEXT NOT NULL,events TEXT NOT NULL DEFAULT '[]',secret TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS webhook_deliveries(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,webhook_id INTEGER NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Pending',response_code INTEGER,created_at TEXT NOT NULL,delivered_at TEXT);'''
+def emit_event(c,tid,event,payload):
+ try:
+  hooks=c.execute('SELECT * FROM webhooks WHERE tenant_id=? AND active=1',(tid,)).fetchall()
+ except Exception:return
+ for h in hooks:
+  try:evs=json.loads(h['events'] or '[]')
+  except Exception:evs=[]
+  if event in evs or '*' in evs:c.execute('INSERT INTO webhook_deliveries(tenant_id,webhook_id,event,payload,status,created_at) VALUES(?,?,?,?,?,?)',(tid,h['id'],event,json.dumps(payload),'Pending',now()))
 def tenant_active(tid):
  # Registry is authoritative for subscription state; tenant DBs keep a mirror row for legacy queries.
  try:
@@ -342,6 +351,7 @@ CREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_
   if 'recovery_codes' not in ucols:c.execute('ALTER TABLE users ADD COLUMN recovery_codes TEXT')
   c.execute("CREATE TABLE IF NOT EXISTS email_reset_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at INTEGER NOT NULL)")
   c.executescript(ANNOUNCE_DDL)
+  c.executescript(API_DDL)
   _ocols={r[1] for r in c.execute('PRAGMA table_info(organization_settings)')}
   for _ocol,_odef in [('language',"TEXT NOT NULL DEFAULT 'en'"),('timezone',"TEXT NOT NULL DEFAULT 'UTC'"),('currency',"TEXT NOT NULL DEFAULT 'USD'"),('date_format',"TEXT NOT NULL DEFAULT 'YYYY-MM-DD'"),('audit_retention_days','INTEGER NOT NULL DEFAULT 365'),('session_hours','INTEGER NOT NULL DEFAULT 8'),('password_min_length','INTEGER NOT NULL DEFAULT 12')]:
    if _ocol not in _ocols:c.execute(f'ALTER TABLE organization_settings ADD COLUMN {_ocol} {_odef}')
@@ -372,6 +382,7 @@ def init_tenant_db(path,tid,code):
   with conn() as c:
    c.executescript(PG_DDL)
    c.executescript(ANNOUNCE_DDL)
+   c.executescript(API_DDL)
    c.execute('INSERT INTO tenants(id,name) VALUES(?,?) ON CONFLICT(id) DO NOTHING',(tid,code))
    for kind in ['Computer','Printer','Server','Network','POS','Television','CCTV','Projector','Other']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
    for loc in ['Main office','Store','IT Department']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
@@ -1043,7 +1054,7 @@ class H(BaseHTTPRequestHandler):
   self.end_headers();self.wfile.write(body.encode() if isinstance(body,str) else body)
  def redirect(self,path,headers=None):self.send('',303,headers=[('Location',path)]+(headers or []))
  def page(self,title,body,u=None):
-  nav=(f'<nav><a href="/">Dashboard</a><details><summary>Tickets</summary><div class="asset-submenu"><a href="/tickets">Ticket Register</a><a href="/tickets/bulk">Bulk Ticket Management</a><a href="/tickets/new">New Ticket</a><a href="/approvals">Ticket Approvals</a><a href="/approval-performance">Approval Performance</a><a href="/approval-delegations">Delegations</a><a href="/assignment-groups">Assignment Groups</a><a href="/fulfilment">Fulfilment</a></div></details><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><details><summary>Reports</summary><div class="asset-submenu"><a href="/reports">Organisation Reports</a><a href="/my-reports">My Reports</a><a href="/agent-performance">Agent Performance</a><a href="/ticket-sla">Ticket SLA Monitoring</a></div></details><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/mfa/setup">Two-factor (MFA)</a></div></details><details><summary>Self Service</summary><div class="asset-submenu"><a href="/self-service">Self-Service Centre</a><a href="/catalogue">Service Requests</a><a href="/activity">Recent Activity</a><a href="/catalogue">Services</a><a href="/knowledge">Knowledge Base</a><a href="/knowledge/improvements">Knowledge Improvements</a></div></details><a href="/notifications">Notifications</a><a href="/tickets/new">Create New Ticket</a><a href="/global-search">Search</a><a href="/logout">Logout</a></nav>' if u else '')
+  nav=(f'<nav><a href="/">Dashboard</a><details><summary>Tickets</summary><div class="asset-submenu"><a href="/tickets">Ticket Register</a><a href="/tickets/bulk">Bulk Ticket Management</a><a href="/tickets/new">New Ticket</a><a href="/approvals">Ticket Approvals</a><a href="/approval-performance">Approval Performance</a><a href="/approval-delegations">Delegations</a><a href="/assignment-groups">Assignment Groups</a><a href="/fulfilment">Fulfilment</a></div></details><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><details><summary>Reports</summary><div class="asset-submenu"><a href="/reports">Organisation Reports</a><a href="/my-reports">My Reports</a><a href="/agent-performance">Agent Performance</a><a href="/ticket-sla">Ticket SLA Monitoring</a></div></details><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/api-tokens">API Tokens</a><a href="/webhooks">Webhooks</a><a href="/mfa/setup">Two-factor (MFA)</a></div></details><details><summary>Self Service</summary><div class="asset-submenu"><a href="/self-service">Self-Service Centre</a><a href="/catalogue">Service Requests</a><a href="/activity">Recent Activity</a><a href="/catalogue">Services</a><a href="/knowledge">Knowledge Base</a><a href="/knowledge/improvements">Knowledge Improvements</a></div></details><a href="/notifications">Notifications</a><a href="/tickets/new">Create New Ticket</a><a href="/global-search">Search</a><a href="/logout">Logout</a></nav>' if u else '')
   if u:
    with conn() as nc:unread=nc.execute('SELECT count(*) FROM notifications WHERE tenant_id=? AND user_id=? AND read_at IS NULL',(u['tenant_id'],u['id'])).fetchone()[0]
    nav=nav.replace('<a href="/notifications">Notifications</a>',f'<a href="/notifications">🔔 Notifications ({unread})</a>')
@@ -1091,12 +1102,130 @@ class H(BaseHTTPRequestHandler):
   if row:return bool(row['allowed'])
   if u['role']=='admin':return True
   return permission in ROLE_DEFAULTS.get(u['role'],set())
+ def _api_json(self,obj,status=200):
+  return self.send(json.dumps(obj),status,ctype='application/json')
+ def _api_auth(self,write=False):
+  hdr=self.headers.get('Authorization','') or ''
+  if not hdr.startswith('Bearer '):self._api_json({'error':'Missing bearer token'},401);return None
+  digest=hashlib.sha256(hdr[7:].strip().encode()).hexdigest();tid=locate_token_tenant('api_tokens',digest)
+  if not tid:self._api_json({'error':'Invalid token'},401);return None
+  with conn() as c:
+   row=c.execute('SELECT * FROM api_tokens WHERE token_hash=? AND tenant_id=?',(digest,tid)).fetchone()
+   if not row or row['revoked_at']:self._api_json({'error':'Invalid token'},401);return None
+   if write and row['scopes']!='write':self._api_json({'error':'Token scope is read-only'},403);return None
+   usr=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=? AND active=1',(row['user_id'],tid)).fetchone()
+   if not usr:self._api_json({'error':'Token user unavailable'},401);return None
+   c.execute('UPDATE api_tokens SET last_used_at=? WHERE id=?',(now(),row['id']))
+  self._api_token=row;self._api_user=usr;return row
+ def _api_get(self,path,q):
+  if path.path=='/api/v1/health':return self._api_json({'ok':True,'service':'genz-itsm','version':'1.6'})
+  if not self._api_auth():return
+  t=self._api_user['tenant_id'];u=self._api_user;parts=[x for x in path.path.split('/') if x]
+  with conn() as c:
+   if path.path=='/api/v1/me':
+    code=''
+    try:code=c.execute('SELECT name FROM tenants WHERE id=?',(t,)).fetchone()[0]
+    except Exception:pass
+    return self._api_json({'user':{'id':u['id'],'username':u['username'],'role':u['role']},'tenant_code':code,'tenant_id':t,'scopes':self._api_token['scopes']})
+   if path.path=='/api/v1':
+    return self._api_json({'endpoints':['GET /api/v1/health','GET /api/v1/me','GET/POST /api/v1/tickets','GET/PATCH /api/v1/tickets/{id}','GET/POST /api/v1/assets','GET /api/v1/assets/{id}']})
+   if len(parts)>=3 and parts[2]=='tickets':
+    if len(parts)==3:
+     status=q.get('status',[''])[0];term=q.get('q',[''])[0][:100]
+     try:limit=max(1,min(200,int(q.get('limit',['50'])[0])))
+     except Exception:limit=50
+     try:offset=max(0,int(q.get('offset',['0'])[0]))
+     except Exception:offset=0
+     sql='SELECT * FROM tickets WHERE tenant_id=?';args=[t]
+     if u['role']=='requester':sql+=' AND requester_id=?';args.append(u['id'])
+     if status=='Open':sql+=" AND status NOT IN ('Resolved','Closed')"
+     elif status in ('New','In Progress','Pending','Resolved','Closed'):sql+=' AND status=?';args.append(status)
+     if term:sql+=' AND (title LIKE ? OR description LIKE ?)';args.extend(['%'+term+'%']*2)
+     total=c.execute('SELECT count(*) FROM ('+sql+')',args).fetchone()[0]
+     rows=c.execute(sql+' ORDER BY id DESC LIMIT ? OFFSET ?',args+[limit,offset]).fetchall()
+     return self._api_json({'data':[dict(r) for r in rows],'total':total,'limit':limit,'offset':offset})
+    if len(parts)==4 and parts[3].isdigit():
+     r=c.execute('SELECT * FROM tickets WHERE id=? AND tenant_id=?',(int(parts[3]),t)).fetchone()
+     if not r or (u['role']=='requester' and r['requester_id']!=u['id']):return self._api_json({'error':'Ticket not found'},404)
+     com=c.execute('SELECT id,author_id,body,internal,created_at FROM comments WHERE ticket_id=? ORDER BY id',(r['id'],)).fetchall()
+     if u['role']=='requester':com=[x for x in com if not x['internal']]
+     return self._api_json({'ticket':dict(r),'comments':[dict(x) for x in com]})
+   if len(parts)>=3 and parts[2]=='assets':
+    if len(parts)==3:
+     try:limit=max(1,min(200,int(q.get('limit',['50'])[0])))
+     except Exception:limit=50
+     try:offset=max(0,int(q.get('offset',['0'])[0]))
+     except Exception:offset=0
+     total=c.execute('SELECT count(*) FROM assets WHERE tenant_id=?',(t,)).fetchone()[0]
+     rows=c.execute('SELECT * FROM assets WHERE tenant_id=? ORDER BY id DESC LIMIT ? OFFSET ?',(t,limit,offset)).fetchall()
+     return self._api_json({'data':[dict(r) for r in rows],'total':total,'limit':limit,'offset':offset})
+    if len(parts)==4 and parts[3].isdigit():
+     r=c.execute('SELECT * FROM assets WHERE id=? AND tenant_id=?',(int(parts[3]),t)).fetchone()
+     if not r:return self._api_json({'error':'Asset not found'},404)
+     return self._api_json({'asset':dict(r)})
+  return self._api_json({'error':'Not found'},404)
+ def _api_post(self,path):
+  pp=path.path if hasattr(path,'path') else str(path);parts=[x for x in pp.split('/') if x]
+  n=int(self.headers.get('Content-Length','0'))
+  if n<0 or n>1000000:return self._api_json({'error':'Request too large'},413)
+  raw=self.rfile.read(n) if n else b''
+  if not self._api_auth(write=True):return
+  try:payload=json.loads(raw.decode() or '{}')
+  except Exception:return self._api_json({'error':'Invalid JSON body'},400)
+  if not isinstance(payload,dict):return self._api_json({'error':'JSON object expected'},400)
+  t=self._api_user['tenant_id'];u=self._api_user
+  with conn() as c:
+   if pp=='/api/v1/tickets':
+    title=str(payload.get('title') or '').strip()[:160]
+    if not title:return self._api_json({'error':'Title required'},400)
+    priority=payload.get('priority','Medium');priority=priority if priority in ('Low','Medium','High','Critical') else 'Medium'
+    cat=str(payload.get('category') or 'General');cat=cat if cat in pack_categories(tenant_industry(c,t)) else 'General'
+    asset=payload.get('asset_id') or None
+    if asset and not c.execute("SELECT 1 FROM assets WHERE id=? AND tenant_id=? AND status='Active'",(asset,t)).fetchone():return self._api_json({'error':'Asset not found or not active'},400)
+    target_hours=industry_pack(tenant_industry(c,t))['sla_hours'][priority];due=(datetime.now(timezone.utc)+timedelta(hours=target_hours)).isoformat(timespec='seconds')
+    tid_new=c.execute('INSERT INTO tickets(tenant_id,title,description,category,priority,status,requester_id,asset_id,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(t,title,str(payload.get('description') or '')[:4000],cat,priority,'New',u['id'],asset,now(),now(),due)).lastrowid
+    service_sla_schema(c);c.execute('INSERT INTO ticket_sla_snapshots(tenant_id,ticket_id,service_id,target_hours,due_at,policy_source,created_at) VALUES(?,?,?,?,?,?,?)',(t,tid_new,None,target_hours,due,'default',now()))
+    emit_event(c,t,'ticket.created',{'event':'ticket.created','ticket_id':tid_new,'title':title,'priority':priority,'status':'New','requester_id':u['id']})
+    self.audit_change(c,u,'create_api','ticket',tid_new,{},{'title':title,'priority':priority,'category':cat})
+    return self._api_json({'ticket':dict(c.execute('SELECT * FROM tickets WHERE id=?',(tid_new,)).fetchone())},201)
+   if len(parts)==4 and parts[2]=='tickets' and parts[3].isdigit() and self.command=='PATCH':
+    if u['role']=='requester':return self._api_json({'error':'Requester tokens cannot update tickets'},403)
+    r=c.execute('SELECT * FROM tickets WHERE id=? AND tenant_id=?',(int(parts[3]),t)).fetchone()
+    if not r:return self._api_json({'error':'Ticket not found'},404)
+    status=payload.get('status',r['status'])
+    if status not in ('New','In Progress','Pending','Resolved','Closed'):return self._api_json({'error':'Invalid status'},400)
+    assignee=payload.get('assignee_id',r['assignee_id'])
+    if assignee and not c.execute("SELECT 1 FROM users WHERE id=? AND tenant_id=? AND role IN ('admin','agent') AND active=1",(assignee,t)).fetchone():return self._api_json({'error':'Invalid assignee'},400)
+    c.execute('UPDATE tickets SET status=?,assignee_id=?,updated_at=? WHERE id=? AND tenant_id=?',(status,assignee,now(),r['id'],t));queue_email(c,t,assignee or r['assignee_id'],'Genz ITSM: Ticket #'+str(r['id'])+' is '+status,'Ticket #'+str(r['id'])+' status changed to '+status+'. Sign in to Genz ITSM to view it.')
+    emit_event(c,t,'ticket.updated',{'event':'ticket.updated','ticket_id':r['id'],'status':status,'assignee_id':assignee})
+    self.audit_change(c,u,'update_api','ticket',r['id'],{'status':r['status']},{'status':status,'assignee_id':assignee})
+    return self._api_json({'ticket':dict(c.execute('SELECT * FROM tickets WHERE id=?',(r['id'],)).fetchone())})
+   if pp=='/api/v1/assets':
+    tag=str(payload.get('tag') or '').strip()[:40];name=str(payload.get('name') or '').strip()[:160];kind=str(payload.get('kind') or '');location=str(payload.get('location') or '');serial=str(payload.get('serial_number') or '').strip()[:100];condition=str(payload.get('condition') or 'Good')
+    if not tag or not name:return self._api_json({'error':'Tag and name required'},400)
+    if condition not in ('New','Good','Fair','Poor'):return self._api_json({'error':'Invalid condition'},400)
+    if not c.execute('SELECT 1 FROM asset_types WHERE tenant_id=? AND name=?',(t,kind)).fetchone():return self._api_json({'error':'Invalid asset type'},400)
+    if not c.execute('SELECT 1 FROM asset_locations WHERE tenant_id=? AND name=?',(t,location)).fetchone():return self._api_json({'error':'Invalid location'},400)
+    _lm=plan_limit_message(c,t,'assets')
+    if _lm:return self._api_json({'error':_lm},403)
+    if serial and c.execute("SELECT 1 FROM assets WHERE tenant_id=? AND lower(trim(serial_number))=lower(?)",(t,serial)).fetchone():return self._api_json({'error':'Serial number already registered'},409)
+    setting=c.execute('SELECT approval_required FROM organization_settings WHERE tenant_id=?',(t,)).fetchone();pending=bool(setting and setting['approval_required'])
+    try:aid=c.execute('INSERT INTO assets(tenant_id,tag,name,kind,location,status,created_by,condition,serial_number) VALUES(?,?,?,?,?,?,?,?,?)',(t,tag,name,kind,location,'Pending Approval' if pending else 'Available',u['id'],condition,serial)).lastrowid
+    except DB_ERRORS:return self._api_json({'error':'Asset tag already exists'},409)
+    if pending:c.execute('INSERT INTO asset_approvals(tenant_id,asset_id,requested_by,created_at) VALUES(?,?,?,?)',(t,aid,u['id'],now()))
+    emit_event(c,t,'asset.created',{'event':'asset.created','asset_id':aid,'tag':tag,'status':'Pending Approval' if pending else 'Available'})
+    self.audit_change(c,u,'create_api','asset',aid,{},{'tag':tag,'name':name})
+    return self._api_json({'asset':dict(c.execute('SELECT * FROM assets WHERE id=?',(aid,)).fetchone())},201)
+  return self._api_json({'error':'Not found'},404)
+ def do_PATCH(self):
+  return self._api_post(urllib.parse.urlparse(self.path))
  def do_GET(self):
   clear_tenant_context()
   path=urllib.parse.urlparse(self.path);q=urllib.parse.parse_qs(path.query);u=self.user()
   if path.path=='/genz-logo.png':
    return self.send(Path(__file__).with_name('genz_logo.png').read_bytes(),ctype='image/png')
   if path.path=='/healthz':return self.send('ok',200,ctype='text/plain')
+  if path.path.startswith('/api/v1/'):return self._api_get(path,q)
   if path.path=='/tenant-activate':
    token=q.get('token',[''])[0]
    digest=hashlib.sha256(token.encode()).hexdigest()
@@ -1279,6 +1408,20 @@ class H(BaseHTTPRequestHandler):
       for _r in _rows:_w.writerow(list(_r))
       _z.writestr(_tn+'.csv',_out.getvalue())
      _z.close();self.audit(c,u,'export','tenant_data',t);return self.send(_buf.getvalue(),200,ctype='application/zip',headers=[('Content-Disposition','attachment; filename="genz-export.zip"')])
+   if path.path in ('/api-tokens','/webhooks'):
+     if role!='admin':return self.denied('API administration')
+     if path.path=='/api-tokens':
+      toks=c.execute('SELECT k.*,u.username FROM api_tokens k JOIN users u ON u.id=k.user_id WHERE k.tenant_id=? ORDER BY k.id DESC',(t,)).fetchall()
+      body='<div class="card"><h2>API tokens</h2><p>Create a token for integrations (ERP, monitoring, scripts). It is shown once — store it securely.</p><table><tr><th>Name</th><th>User</th><th>Scope</th><th>Created</th><th>Last used</th><th></th></tr>'
+      for k in toks:body+='<tr><td>'+esc(k['name'])+'</td><td>'+esc(k['username'])+'</td><td>'+esc(k['scopes'])+'</td><td>'+esc(k['created_at'])+'</td><td>'+esc(k['last_used_at'] or '-')+'</td><td>'+('Revoked '+esc(k['revoked_at']) if k['revoked_at'] else '<form method="post" action="/api-tokens/revoke">'+self.token()+f'<input type="hidden" name="id" value="{k["id"]}"><button>Revoke</button></form>')+'</td></tr>'
+      body+='</table><form method="post" action="/api-tokens/create">'+self.token()+'<label>Name</label><input name="name" required maxlength="80"><label>Scope</label><select name="scopes">'+options([('read','Read only'),('write','Read and write')])+'</select><p><button>Create token</button></p></form></div>'
+      body+='<div class="card"><h2>API quick reference</h2><p><code>GET /api/v1/tickets</code> · <code>POST /api/v1/tickets</code> · <code>PATCH /api/v1/tickets/{id}</code> · <code>GET/POST /api/v1/assets</code> · <code>GET /api/v1/me</code> — header: <code>Authorization: Bearer TOKEN</code></p></div>'
+      return self.page('API Tokens',body,u)
+     hooks=c.execute('SELECT * FROM webhooks WHERE tenant_id=? ORDER BY id DESC',(t,)).fetchall()
+     body='<div class="card"><h2>Webhooks</h2><p>Events are POSTed as JSON with header <code>X-Genz-Signature: sha256=HMAC(secret, body)</code>.</p><table><tr><th>URL</th><th>Events</th><th>Active</th><th></th></tr>'
+     for h in hooks:body+='<tr><td>'+esc(h['url'])+'</td><td>'+esc(', '.join(json.loads(h['events'] or '[]')))+'</td><td>'+('Yes' if h['active'] else 'No')+'</td><td><form method="post" action="/webhooks/delete">'+self.token()+f'<input type="hidden" name="id" value="{h["id"]}"><button>Delete</button></form></td></tr>'
+     body+='</table><form method="post" action="/webhooks/create">'+self.token()+'<label>Endpoint URL (https)</label><input name="url" required maxlength="500" placeholder="https://erp.example.com/hooks/genz"><label>Events</label>'+''.join('<label><input type="checkbox" style="width:auto" name="event" value="'+e+'" checked> '+e+'</label>' for e in ['ticket.created','ticket.updated','comment.added','asset.created'])+'<p><button>Create webhook</button></p></form></div>'
+     return self.page('Webhooks',body,u)
    if path.path=='/settings':
     if role!='admin':return self.denied('this function')
     r=c.execute('SELECT * FROM organization_settings WHERE tenant_id=?',(t,)).fetchone()
@@ -2188,6 +2331,7 @@ class H(BaseHTTPRequestHandler):
     elif _ev.get('type') in ('checkout.session.expired','payment_intent.payment_failed') and _code:
      with registry_conn() as _rc:_rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) SELECT id,?,?,? FROM tenants WHERE code=?',('signup_payment_failed',_ev.get('type'),now(),_code))
     return self.send('ok',200,ctype='text/plain')
+  if path.startswith('/api/v1/'):return self._api_post(path)
   try:f=self.form()
   except:return self.send('Bad request',400)
   if path=='/tenant-activate':
@@ -2435,6 +2579,25 @@ class H(BaseHTTPRequestHandler):
      c.execute('UPDATE users SET username=?,password=?,active=0,recovery_email=NULL,email_verified=0,totp_secret=NULL,totp_enabled=0,recovery_codes=NULL WHERE id=? AND tenant_id=?',(f'deleted-user-{_target["id"]}',hashpw(secrets.token_urlsafe(32)),_target['id'],t))
      with registry_conn() as _rc:_rc.execute('DELETE FROM memberships WHERE tenant_id=? AND user_id=?',(t,_target['id']))
      revoke_user_sessions(_target['id'],t);self.audit_change(c,u,'erase','user',_target['id'],{'username':_target['username']},{'username':f'deleted-user-{_target["id"]}'});return self.redirect('/users')
+   if path=='/api-tokens/create':
+     if role!='admin':return self.denied('API Tokens')
+     _name=(f.get('name') or '').strip()[:80];_scope=f.get('scopes') if f.get('scopes') in ('read','write') else 'read'
+     if not _name:return self.send('Name required',400)
+     _tok=secrets.token_urlsafe(32);c.execute('INSERT INTO api_tokens(tenant_id,user_id,name,token_hash,scopes,created_at) VALUES(?,?,?,?,?,?)',(t,u['id'],_name,hashlib.sha256(_tok.encode()).hexdigest(),_scope,now()));self.audit_change(c,u,'create','api_token',0,{},{'name':_name,'scopes':_scope});return self.page('API token created','<div class="card"><h2>API token created</h2><p>Copy it now — it will not be shown again:</p><p><code>'+esc(_tok)+'</code></p><p><a href="/api-tokens">Back to API tokens</a></p></div>',u)
+   if path=='/api-tokens/revoke':
+     if role!='admin':return self.denied('API Tokens')
+     c.execute('UPDATE api_tokens SET revoked_at=? WHERE id=? AND tenant_id=? AND revoked_at IS NULL',(now(),f.get('id'),t));self.audit_change(c,u,'revoke','api_token',int(f.get('id') or 0) or 0,{},{'revoked':True});return self.redirect('/api-tokens')
+   if path=='/webhooks/create':
+     if role!='admin':return self.denied('Webhooks')
+     _url=(f.get('url') or '').strip()[:500];_evs=f.get('event') or []
+     if isinstance(_evs,str):_evs=[_evs]
+     _evs=[e for e in _evs if e in ('ticket.created','ticket.updated','comment.added','asset.created')]
+     if not _url.startswith('https://') and not _url.startswith('http://127.0.0.1'):return self.send('Webhook URL must use https',400)
+     if not _evs:return self.send('Select at least one event',400)
+     _sec=secrets.token_urlsafe(32);c.execute('INSERT INTO webhooks(tenant_id,url,events,secret,active,created_at) VALUES(?,?,?,?,1,?)',(t,_url,json.dumps(_evs),_sec,now()));self.audit_change(c,u,'create','webhook',0,{},{'url':_url,'events':_evs});return self.page('Webhook created','<div class="card"><h2>Webhook created</h2><p>Signing secret (shown once):</p><p><code>'+esc(_sec)+'</code></p><p><a href="/webhooks">Back to webhooks</a></p></div>',u)
+   if path=='/webhooks/delete':
+     if role!='admin':return self.denied('Webhooks')
+     c.execute('DELETE FROM webhooks WHERE id=? AND tenant_id=?',(f.get('id'),t));self.audit_change(c,u,'delete','webhook',int(f.get('id') or 0) or 0,{},{'deleted':True});return self.redirect('/webhooks')
    if path=='/users/update':
     if role!='admin':return self.denied('User Administration')
     target=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=?',(f.get('id'),t)).fetchone();username=f.get('username','').strip()[:50];newrole=f.get('role');active=f.get('active');pw=f.get('password','');email=(f.get('recovery_email') or '').strip().lower()[:254];verified=int(bool(email) and f.get('email_verified')=='1')
@@ -2966,7 +3129,7 @@ class H(BaseHTTPRequestHandler):
     id=c.execute('INSERT INTO tickets(tenant_id,title,description,category,priority,requester_id,asset_id,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?)',(t,title,f.get('description','')[:4000],cat,priority,u['id'],asset,now(),now(),due)).lastrowid
     service_sla_schema(c)
     c.execute('INSERT INTO ticket_sla_snapshots(tenant_id,ticket_id,service_id,target_hours,due_at,policy_source,created_at) VALUES(?,?,?,?,?,?,?)',(t,id,None,target_hours,due,'default',now()))
-    self.audit_change(c,u,'create','ticket',id,{}, {'title':title,'priority':priority,'category':cat});return self.redirect('/tickets/'+str(id))
+    self.audit_change(c,u,'create','ticket',id,{}, {'title':title,'priority':priority,'category':cat});emit_event(c,t,'ticket.created',{'event':'ticket.created','ticket_id':id,'title':title,'priority':priority,'status':'New','requester_id':u['id']});return self.redirect('/tickets/'+str(id))
    if path=='/ticket-sla/pauses/start':
     if role!='admin':return self.denied('SLA Pause')
     sla_exception_schema(c);sla_pause_schema(c)
@@ -3156,13 +3319,13 @@ class H(BaseHTTPRequestHandler):
      c.execute('DELETE FROM ticket_resolutions WHERE tenant_id=? AND ticket_id=?',(t,r['id']))
     elif status=='Closed':
      c.execute('UPDATE ticket_resolutions SET closed_at=? WHERE tenant_id=? AND ticket_id=?',(now(),t,r['id']))
-    c.execute('UPDATE tickets SET status=?,assignee_id=?,updated_at=? WHERE id=? AND tenant_id=?',(status,assignee,now(),r['id'],t));queue_email(c,t,assignee or r['assignee_id'],'Genz ITSM: Ticket #'+str(r['id'])+' is '+status,'Ticket #'+str(r['id'])+' status changed to '+status+'. Sign in to Genz ITSM to view it.');self.audit_change(c,u,'update','ticket',r['id'],{'status':r['status'],'assignee_id':r['assignee_id']},{'status':status,'assignee_id':assignee});return self.redirect('/tickets/'+str(r['id']))
+    c.execute('UPDATE tickets SET status=?,assignee_id=?,updated_at=? WHERE id=? AND tenant_id=?',(status,assignee,now(),r['id'],t));queue_email(c,t,assignee or r['assignee_id'],'Genz ITSM: Ticket #'+str(r['id'])+' is '+status,'Ticket #'+str(r['id'])+' status changed to '+status+'. Sign in to Genz ITSM to view it.');emit_event(c,t,'ticket.updated',{'event':'ticket.updated','ticket_id':r['id'],'status':status,'assignee_id':assignee});self.audit_change(c,u,'update','ticket',r['id'],{'status':r['status'],'assignee_id':r['assignee_id']},{'status':status,'assignee_id':assignee});return self.redirect('/tickets/'+str(r['id']))
    if path=='/comments':
     r=c.execute('SELECT * FROM tickets WHERE id=? AND tenant_id=?',(f.get('ticket_id'),t)).fetchone()
     if not r or (role=='requester' and r['requester_id']!=u['id']):return self.send('Not found',404)
     body=f.get('body','').strip()[:4000]
     if not body:return self.send('Comment required',400)
-    c.execute('INSERT INTO comments(ticket_id,author_id,body,internal,created_at) VALUES(?,?,?,?,?)',(r['id'],u['id'],body,int(role!='requester' and f.get('internal')=='1'),now()));self.audit_change(c,u,'comment','ticket',r['id'],{}, {'comment_added':True});queue_email(c,t,(r['requester_id'] if role!='requester' and f.get('internal')!='1' else (r['assignee_id'] if role=='requester' else None)),'Genz ITSM: New comment on ticket #'+str(r['id']),'There is a new comment on your ticket. Sign in to Genz ITSM to view it.');return self.redirect('/tickets/'+str(r['id']))
+    c.execute('INSERT INTO comments(ticket_id,author_id,body,internal,created_at) VALUES(?,?,?,?,?)',(r['id'],u['id'],body,int(role!='requester' and f.get('internal')=='1'),now()));self.audit_change(c,u,'comment','ticket',r['id'],{}, {'comment_added':True});queue_email(c,t,(r['requester_id'] if role!='requester' and f.get('internal')!='1' else (r['assignee_id'] if role=='requester' else None)),'Genz ITSM: New comment on ticket #'+str(r['id']),'There is a new comment on your ticket. Sign in to Genz ITSM to view it.');emit_event(c,t,'comment.added',{'event':'comment.added','ticket_id':r['id'],'actor_id':u['id']});return self.redirect('/tickets/'+str(r['id']))
    if path=='/assets' and role!='requester':
     tag=f.get('tag','').strip()[:40];name=f.get('name','').strip()[:160]
     if not tag or not name:return self.send('Tag and name required',400)
@@ -3180,7 +3343,7 @@ class H(BaseHTTPRequestHandler):
       c.execute('INSERT INTO asset_approvals(tenant_id,asset_id,requested_by,created_at) VALUES(?,?,?,?)',(t,id,u['id'],now()))
       for admin in c.execute("SELECT id FROM users WHERE tenant_id=? AND role='admin' AND id<>?",(t,u['id'])).fetchall():c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(t,admin['id'],'Asset '+tag+' requires approval',now(),'/asset-approvals'))
     except INTEGRITY_ERRORS:return self.send('Asset tag already exists',409)
-    self.audit_change(c,u,'create_approved_override' if f.get('skip_approval')=='1' and self.can(c,u,'asset.approval_bypass') else 'create','asset',id,{}, {'tag':tag,'name':name,'kind':kind,'location':location,'condition':condition,'status':'Pending Approval' if pending else 'Active'});return self.redirect('/assets')
+    self.audit_change(c,u,'create_approved_override' if f.get('skip_approval')=='1' and self.can(c,u,'asset.approval_bypass') else 'create','asset',id,{}, {'tag':tag,'name':name,'kind':kind,'location':location,'condition':condition,'status':'Pending Approval' if pending else 'Active'});emit_event(c,t,'asset.created',{'event':'asset.created','asset_id':id,'tag':tag,'status':'Pending Approval' if pending else 'Active'});return self.redirect('/assets')
    if path=='/approvals/request' and role!='requester':
     r=c.execute('SELECT id FROM tickets WHERE id=? AND tenant_id=?',(f.get('ticket_id'),t)).fetchone()
     if not r:return self.send('Not found',404)
