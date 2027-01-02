@@ -63,8 +63,26 @@ class H(BaseHTTPRequestHandler):
   except:return None
  def csrf(self):return '<input type="hidden" name="csrf" value="'+esc(self.session()[0])+'">'
  def page(self,title,body):
-  css='''<style>*{box-sizing:border-box}body{margin:0;background:#2c966d;color:#113c2e;font:15px system-ui}header{background:linear-gradient(110deg,#10392d,#2a9065);color:white;padding:20px 5%;display:flex;justify-content:space-between}header a{color:white}main{max-width:1200px;margin:auto;padding:28px 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 22px #1235a018;margin:16px 0}.metric{font-size:29px;font-weight:800;color:#288961}label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:11px;border:1px solid #aad4c4;border-radius:9px}button{border:0;background:#2c966e;color:white;padding:10px 15px;border-radius:9px;cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px;text-align:left;border-bottom:1px solid #e2f3ec}th{background:#2c9673}.scroll{overflow:auto}.actions{display:flex;gap:6px;align-items:center}.actions select{width:auto}.actions form{display:flex;gap:5px}.hint{color:#567}.metric-link{display:block;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}.metric-link:hover{transform:translateY(-4px);box-shadow:0 14px 28px #075bc033}.metric-link:focus-visible{outline:3px solid #2c964f;outline-offset:3px}</style>'''
-  return self.send('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title>'+css+'</head><body><header><strong>GENZ | Platform Super Admin</strong><a href="/mfa/setup">Two-factor (MFA)</a> | <a href="/logout">Sign out</a></header><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>')
+  css='''<style>*{box-sizing:border-box}body{margin:0;background:#2c5e96;color:#11233c;font:15px system-ui}header{background:linear-gradient(110deg,#101f39,#2a5d90);color:white;padding:20px 5%;display:flex;justify-content:space-between}header a{color:white}main{max-width:1200px;margin:auto;padding:28px 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 22px #1235a018;margin:16px 0}.metric{font-size:29px;font-weight:800;color:#285889}label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:11px;border:1px solid #aabdd4;border-radius:9px}button{border:0;background:#2c5d96;color:white;padding:10px 15px;border-radius:9px;cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px;text-align:left;border-bottom:1px solid #e2eaf3}th{background:#2c5896}.scroll{overflow:auto}.actions{display:flex;gap:6px;align-items:center}.actions select{width:auto}.actions form{display:flex;gap:5px}.hint{color:#567}.metric-link{display:block;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}.metric-link:hover{transform:translateY(-4px);box-shadow:0 14px 28px #075bc033}.metric-link:focus-visible{outline:3px solid #2c7c96;outline-offset:3px}</style>
+[data-theme="green"] body{background:#eef7f1}
+[data-theme="green"] header{background:linear-gradient(110deg,#06281c,#0a6b48)}
+[data-theme="green"] button{background:#0a7a43}
+[data-theme="green"] th{background:#e0f2e7}
+[data-theme="dark"] body{background:#0a1120;color:#dbe7f5}
+[data-theme="dark"] header{background:linear-gradient(110deg,#04070f,#0a1626)}
+[data-theme="dark"] .card{background:#101a2c;color:#dbe7f5}
+[data-theme="dark"] th{background:#16263f;color:#cfe2ff}
+[data-theme="dark"] td,[data-theme="dark"] th{border-color:#22334e}
+[data-theme="dark"] input,[data-theme="dark"] select{background:#0b1424;color:#dbe7f5;border-color:#2c425f}
+[data-theme="dark"] button{background:#0f7a5c}
+'''
+  from http.cookies import SimpleCookie as _SC2
+  _ck2=_SC2()
+  try:_ck2.load(self.headers.get('Cookie',''))
+  except Exception:pass
+  _theme=_ck2.get('genz-theme').value if _ck2.get('genz-theme') else 'default'
+  if _theme not in ('default','green','dark'):_theme='default'
+  return self.send('<!doctype html><html data-theme="'+_theme+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title>'+css+'</head><body><header><strong>GENZ | Platform Super Admin</strong><a href="/mfa/setup">Two-factor (MFA)</a> | <label>Theme <select id="genz-theme" aria-label="Site theme"><option value="default">Default</option><option value="green">Green</option><option value="dark">Dark</option></select></label> <a href="/logout">Sign out</a></header><main><h1>'+esc(title)+'</h1>'+body+'</main><script>var _ts=document.getElementById("genz-theme");if(_ts){_ts.value=document.documentElement.dataset.theme||"default";_ts.addEventListener("change",function(){document.documentElement.dataset.theme=this.value;document.cookie="genz-theme="+this.value+";path=/;max-age=31536000;SameSite=Lax";});}</script></body></html>')
  def do_GET(self):
   if self.path=='/logout':
    from http.cookies import SimpleCookie as _SC

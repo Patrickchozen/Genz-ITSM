@@ -400,22 +400,49 @@ def init_tenant_db(path,tid,code):
  return Path(path)
 def esc(s):return html.escape(str(s or ''),quote=True)
 def options(items,selected=None):return ''.join(f'<option value="{esc(v)}" {"selected" if str(v)==str(selected) else ""}>{esc(label)}</option>' for v,label in items)
-CSS='''<style>body{font-family:system-ui,Arial;background:#f2faf8;color:#174d3e;margin:0}header{background:#174f3f;color:white;padding:16px 5%;display:flex;justify-content:space-between}main{max-width:1120px;margin:24px auto;padding:0 18px}.card{background:white;border:1px solid #daeee8;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 2px 8px #1a31500d}a{color:#2c966e}nav a{color:white;margin-left:18px}input,select,textarea{padding:10px;border:1px solid #aacec2;border-radius:7px;max-width:100%;box-sizing:border-box}input,textarea{width:100%}label{display:block;margin:12px 0 5px;font-weight:600}button,.btn{background:#2c966e;color:white;border:0;border-radius:7px;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-block}table{border-collapse:collapse;width:100%;background:white}th,td{padding:11px;text-align:left;border-bottom:1px solid #e2f0eb}th{background:#30916f}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric{font-size:28px;font-weight:750}.widget-link{display:block;text-decoration:none;color:inherit}.widget-link:hover,.widget-link:focus-visible{outline:2px solid #2c966e;box-shadow:0 5px 15px #1234}.hint{color:#2c966e;font-size:13px}.muted{color:#527b6d}.err{color:#a50020}.pill{background:#2c9676;padding:4px 9px;border-radius:12px}form.inline{display:inline}.small{font-size:13px}.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:16px}.dash-panel{min-height:280px}.dash-panel h3{margin:0 0 12px}.donut{width:180px;height:180px;border-radius:50%;margin:25px auto;display:grid;place-items:center}.donut-hole{background:white;width:110px;height:110px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column}.donut-hole b{font-size:28px}.donut-hole small{font-size:12px}.legends{display:flex;gap:12px;flex-wrap:wrap}.legend{font-size:13px}.bar-row{display:block;text-decoration:none;color:inherit;margin:22px 0}.bar-row span:first-child{display:flex;justify-content:space-between}.bar-track{display:block;background:#e4efec;height:12px;border-radius:8px;overflow:hidden;margin-top:6px}.bar-track span{display:block;height:100%;border-radius:8px}.score{font-size:38px;color:#2c966e;font-weight:750;margin:40px 0 10px}.dash-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}@media print{header,nav,form,button,.dash-actions{display:none!important}main{margin:0;max-width:none}.card{box-shadow:none;border:0}}.dash-actions a{padding:8px 12px;background:#30916f;border-radius:7px;text-decoration:none}/* Genz Universal ITSM | Modern enterprise design system */
-:root{--navy:#0f3429;--blue:#2c966f;--cyan:#2c9644;--ink:#174d3e;--muted:#63758b;--border:#2e936e;--shadow:0 14px 35px #14376217}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{background:radial-gradient(circle at 92% 0%,#2c966f,transparent 32%),linear-gradient(145deg,#2c9679,#2c966c 55%,#2c9684);color:var(--ink);min-height:100vh;font-family:system-ui,'Segoe UI',Arial,sans-serif;line-height:1.5}
-header{background:linear-gradient(110deg,#0f3429,#1a5b45 75%,#227454);box-shadow:0 10px 30px #031b3d33;padding:12px clamp(15px,3vw,46px);position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:15px;flex-wrap:wrap}
-header .genz-brand img{max-height:60px;object-fit:contain;filter:drop-shadow(0 5px 12px #0005)}nav{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:1;min-width:0}nav>a,nav>details>summary{color:#2c966d!important;font-weight:600;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;padding:9px 12px;border-radius:9px;transition:background .18s,transform .18s;margin:0!important;white-space:nowrap}nav>a:hover,nav>a:focus-visible,nav>details>summary:hover,nav>details[open]>summary{background:#ffffff22;transform:translateY(-1px)}nav details{margin:0!important}nav details summary{list-style:none;cursor:pointer}nav details summary:after{content:'⌄';margin-left:7px;color:#2c9649}nav details .asset-submenu{background:#fff!important;color:#174f3f;box-shadow:0 18px 45px #061e4460;border:1px solid #2c966d;border-radius:14px;min-width:215px;padding:10px!important;top:calc(100% + 6px)!important;max-height:65vh;overflow:auto}nav details .asset-submenu a{color:#1e6951!important;display:block;border-radius:8px;padding:8px 10px;margin:2px!important;font-weight:600}nav details .asset-submenu a:hover{background:#2c966e}
-main{max-width:1320px;margin:28px auto 60px;padding:0 clamp(16px,3vw,32px)}main>h1{font-size:clamp(25px,3vw,36px);font-weight:800;letter-spacing:-.035em;margin:8px 0 23px;color:#164a39}main>h1:after{content:'';display:block;width:58px;height:4px;border-radius:5px;background:linear-gradient(90deg,#2c9670,#2c9644);margin-top:10px}
-.card{border:1px solid #2f9371;background:linear-gradient(165deg,#fff,#2c9673);border-radius:18px;box-shadow:var(--shadow);padding:clamp(16px,2vw,25px);margin:17px 0;transition:box-shadow .2s,transform .2s}.card:hover{box-shadow:0 19px 40px #0d32611a}.card h2,.card h3{letter-spacing:-.02em;color:#1a5a44;margin-top:0}.grid,.dash-grid{gap:18px}.widget-link{border-top:4px solid #2c966c!important;position:relative;overflow:hidden}.widget-link:hover,.widget-link:focus-visible{transform:translateY(-4px);box-shadow:0 22px 42px #134b8a29;outline:2px solid #2c9668}.metric{font-size:clamp(30px,4vw,43px);letter-spacing:-.045em;color:#2b936e}.muted{color:var(--muted)}.hint{font-weight:700}
-button,.btn{background:linear-gradient(100deg,#2c9672,#2c9651);border:1px solid #2c965b;color:white;border-radius:10px;padding:11px 17px;font-weight:700;box-shadow:0 5px 12px #1260c929;transition:transform .16s,box-shadow .16s,filter .16s}button:hover,.btn:hover{transform:translateY(-2px);box-shadow:0 9px 19px #1260c93b;filter:brightness(1.05)}button:focus-visible,.btn:focus-visible,a:focus-visible{outline:3px solid #2c9658;outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed;transform:none}
-input,select,textarea{border:1px solid #c8e8dd;background:#2c9684;color:#18513c;border-radius:10px;min-height:42px;font-size:14px;transition:border-color .16s,box-shadow .16s}input:focus,select:focus,textarea:focus{outline:none;border-color:#2c9669;box-shadow:0 0 0 4px #2588e51e;background:#fff}label{color:#236349;font-weight:700;font-size:13px;margin:13px 0 6px}input[type=checkbox],input[type=radio]{min-height:auto;accent-color:#2c966f}form{max-width:100%}textarea{min-height:95px;resize:vertical}
-.card:has(table){overflow-x:auto}table{min-width:580px;border-collapse:separate;border-spacing:0;border:1px solid #2f9373;border-radius:12px;overflow:hidden}th{background:#2c966d;color:#246b51;font-size:12px;text-transform:uppercase;letter-spacing:.04em}td,th{padding:13px 14px;border-bottom:1px solid #30916d}tr:nth-child(even) td{background:#2c9684}tr:hover td{background:#2c9661}td a{font-weight:700;text-decoration:none}td a:hover{text-decoration:underline}.pill{border:1px solid #2c966f;color:#2b9269;background:#2c966e;font-weight:700}.err{color:#b4233d;background:#fff1f3;padding:9px 12px;border-radius:8px}.dash-actions{gap:9px}.dash-actions a{background:#fff;border:1px solid #2e936e;color:#2a906b;font-weight:700;box-shadow:0 3px 9px #1234550c}.dash-panel{min-height:250px}.bar-track{height:13px}.score{font-size:42px;letter-spacing:-.04em}
-main details{border:1px solid #2c966c;border-radius:10px;padding:11px 14px;margin:9px 0;background:#2c9661}main details summary{font-weight:700;cursor:pointer}main a:hover{color:#2c9651}
+CSS='''<style>body{font-family:system-ui,Arial;background:#f2f5fa;color:#172a4d;margin:0}header{background:#172c4f;color:white;padding:16px 5%;display:flex;justify-content:space-between}main{max-width:1120px;margin:24px auto;padding:0 18px}.card{background:white;border:1px solid #dae2ee;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 2px 8px #1a31500d}a{color:#2c5d96}nav a{color:white;margin-left:18px}input,select,textarea{padding:10px;border:1px solid #aab9ce;border-radius:7px;max-width:100%;box-sizing:border-box}input,textarea{width:100%}label{display:block;margin:12px 0 5px;font-weight:600}button,.btn{background:#2c5d96;color:white;border:0;border-radius:7px;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-block}table{border-collapse:collapse;width:100%;background:white}th,td{padding:11px;text-align:left;border-bottom:1px solid #e2e8f0}th{background:#305a91}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric{font-size:28px;font-weight:750}.widget-link{display:block;text-decoration:none;color:inherit}.widget-link:hover,.widget-link:focus-visible{outline:2px solid #2c5d96;box-shadow:0 5px 15px #1234}.hint{color:#2c5d96;font-size:13px}.muted{color:#52637b}.err{color:#a50020}.pill{background:#2c5596;padding:4px 9px;border-radius:12px}form.inline{display:inline}.small{font-size:13px}.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:16px}.dash-panel{min-height:280px}.dash-panel h3{margin:0 0 12px}.donut{width:180px;height:180px;border-radius:50%;margin:25px auto;display:grid;place-items:center}.donut-hole{background:white;width:110px;height:110px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column}.donut-hole b{font-size:28px}.donut-hole small{font-size:12px}.legends{display:flex;gap:12px;flex-wrap:wrap}.legend{font-size:13px}.bar-row{display:block;text-decoration:none;color:inherit;margin:22px 0}.bar-row span:first-child{display:flex;justify-content:space-between}.bar-track{display:block;background:#e4e8ef;height:12px;border-radius:8px;overflow:hidden;margin-top:6px}.bar-track span{display:block;height:100%;border-radius:8px}.score{font-size:38px;color:#2c5d96;font-weight:750;margin:40px 0 10px}.dash-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}@media print{header,nav,form,button,.dash-actions{display:none!important}main{margin:0;max-width:none}.card{box-shadow:none;border:0}}.dash-actions a{padding:8px 12px;background:#305a91;border-radius:7px;text-decoration:none}/* Genz Universal ITSM | Modern enterprise design system */
+:root{--navy:#0f1d34;--blue:#2c5c96;--cyan:#2c8796;--ink:#172a4d;--muted:#63758b;--border:#2e5b93;--shadow:0 14px 35px #14376217}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{background:radial-gradient(circle at 92% 0%,#2c5c96,transparent 32%),linear-gradient(145deg,#2c5296,#2c5f96 55%,#2c4796);color:var(--ink);min-height:100vh;font-family:system-ui,'Segoe UI',Arial,sans-serif;line-height:1.5}
+header{background:linear-gradient(110deg,#0f1d34,#1a355b 75%,#224974);box-shadow:0 10px 30px #031b3d33;padding:12px clamp(15px,3vw,46px);position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+header .genz-brand img{max-height:60px;object-fit:contain;filter:drop-shadow(0 5px 12px #0005)}nav{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:1;min-width:0}nav>a,nav>details>summary{color:#2c5e96!important;font-weight:600;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;padding:9px 12px;border-radius:9px;transition:background .18s,transform .18s;margin:0!important;white-space:nowrap}nav>a:hover,nav>a:focus-visible,nav>details>summary:hover,nav>details[open]>summary{background:#ffffff22;transform:translateY(-1px)}nav details{margin:0!important}nav details summary{list-style:none;cursor:pointer}nav details summary:after{content:'⌄';margin-left:7px;color:#2c8296}nav details .asset-submenu{background:#fff!important;color:#172c4f;box-shadow:0 18px 45px #061e4460;border:1px solid #2c5e96;border-radius:14px;min-width:215px;padding:10px!important;top:calc(100% + 6px)!important;max-height:65vh;overflow:auto}nav details .asset-submenu a{color:#1e3c69!important;display:block;border-radius:8px;padding:8px 10px;margin:2px!important;font-weight:600}nav details .asset-submenu a:hover{background:#2c5d96}
+main{max-width:1320px;margin:28px auto 60px;padding:0 clamp(16px,3vw,32px)}main>h1{font-size:clamp(25px,3vw,36px);font-weight:800;letter-spacing:-.035em;margin:8px 0 23px;color:#162b4a}main>h1:after{content:'';display:block;width:58px;height:4px;border-radius:5px;background:linear-gradient(90deg,#2c5b96,#2c8796);margin-top:10px}
+.card{border:1px solid #2f5993;background:linear-gradient(165deg,#fff,#2c5896);border-radius:18px;box-shadow:var(--shadow);padding:clamp(16px,2vw,25px);margin:17px 0;transition:box-shadow .2s,transform .2s}.card:hover{box-shadow:0 19px 40px #0d32611a}.card h2,.card h3{letter-spacing:-.02em;color:#1a355a;margin-top:0}.grid,.dash-grid{gap:18px}.widget-link{border-top:4px solid #2c5f96!important;position:relative;overflow:hidden}.widget-link:hover,.widget-link:focus-visible{transform:translateY(-4px);box-shadow:0 22px 42px #134b8a29;outline:2px solid #2c6396}.metric{font-size:clamp(30px,4vw,43px);letter-spacing:-.045em;color:#2b5993}.muted{color:var(--muted)}.hint{font-weight:700}
+button,.btn{background:linear-gradient(100deg,#2c5996,#2c7a96);border:1px solid #2c7096;color:white;border-radius:10px;padding:11px 17px;font-weight:700;box-shadow:0 5px 12px #1260c929;transition:transform .16s,box-shadow .16s,filter .16s}button:hover,.btn:hover{transform:translateY(-2px);box-shadow:0 9px 19px #1260c93b;filter:brightness(1.05)}button:focus-visible,.btn:focus-visible,a:focus-visible{outline:3px solid #2c7396;outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+input,select,textarea{border:1px solid #c8d6e8;background:#2c4796;color:#183251;border-radius:10px;min-height:42px;font-size:14px;transition:border-color .16s,box-shadow .16s}input:focus,select:focus,textarea:focus{outline:none;border-color:#2c6296;box-shadow:0 0 0 4px #2588e51e;background:#fff}label{color:#234263;font-weight:700;font-size:13px;margin:13px 0 6px}input[type=checkbox],input[type=radio]{min-height:auto;accent-color:#2c5c96}form{max-width:100%}textarea{min-height:95px;resize:vertical}
+.card:has(table){overflow-x:auto}table{min-width:580px;border-collapse:separate;border-spacing:0;border:1px solid #2f5793;border-radius:12px;overflow:hidden}th{background:#2c5e96;color:#24446b;font-size:12px;text-transform:uppercase;letter-spacing:.04em}td,th{padding:13px 14px;border-bottom:1px solid #305c91}tr:nth-child(even) td{background:#2c4796}tr:hover td{background:#2c6a96}td a{font-weight:700;text-decoration:none}td a:hover{text-decoration:underline}.pill{border:1px solid #2c5c96;color:#2b5d92;background:#2c5d96;font-weight:700}.err{color:#b4233d;background:#fff1f3;padding:9px 12px;border-radius:8px}.dash-actions{gap:9px}.dash-actions a{background:#fff;border:1px solid #2e5b93;color:#2a5790;font-weight:700;box-shadow:0 3px 9px #1234550c}.dash-panel{min-height:250px}.bar-track{height:13px}.score{font-size:42px;letter-spacing:-.04em}
+main details{border:1px solid #2c5f96;border-radius:10px;padding:11px 14px;margin:9px 0;background:#2c6a96}main details summary{font-weight:700;cursor:pointer}main a:hover{color:#2c7a96}
 @media(max-width:800px){header{position:relative}nav{width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:6px}nav details .asset-submenu{position:fixed!important;top:auto!important;left:12px!important;right:12px!important;max-height:50vh}main{margin-top:18px}.card{padding:17px}.dash-panel{min-height:unset}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media print{header{display:none!important}body{background:#fff}.card{box-shadow:none!important;break-inside:avoid}main{margin:0;max-width:none}table{min-width:0}}
 
-</style>'''
+</style>
+/* GENZ_THEMES green + dark overrides (default = blue) */
+[data-theme="green"]{--navy:#0f3429;--blue:#2c966f;--cyan:#2c9644;--border:#cfe6d8}
+[data-theme="green"] body{background:radial-gradient(circle at 92% 0%,#dcf5e6,transparent 32%),linear-gradient(145deg,#f0f9f3,#e5f4ec 55%,#f7fcf9)}
+[data-theme="green"] header{background:linear-gradient(110deg,#06281c,#0a4d33 75%,#0d6b48)}
+[data-theme="green"] main a{color:#0b6b3a}
+[data-theme="green"] button,.btn{background:linear-gradient(100deg,#0a7a43,#0d9d63);border-color:#0b6b3a}
+[data-theme="green"] th{background:#e0f2e7}
+[data-theme="green"] .pill{background:#dcf5e6;color:#0b6b3a;border-color:#a8ddc0}
+[data-theme="green"] input:focus,select:focus,textarea:focus{border-color:#1a9e61;box-shadow:0 0 0 4px #1a9e6122}
+[data-theme="dark"]{--ink:#dbe7f5;--muted:#93a7c4;--border:#263650;--blue:#4da3ff;--cyan:#35d0ba;--navy:#050b14}
+[data-theme="dark"] body{background:#0a1120;color:#dbe7f5}
+[data-theme="dark"] header{background:linear-gradient(110deg,#04070f,#0a1626)}
+[data-theme="dark"] .card{background:#101a2c;border-color:#263650}
+[data-theme="dark"] .card h2,[data-theme="dark"] .card h3,[data-theme="dark"] main>h1{color:#e8f2ff}
+[data-theme="dark"] table{background:#0f1930}
+[data-theme="dark"] th{background:#16263f;color:#cfe2ff}
+[data-theme="dark"] td,[data-theme="dark"] th{border-color:#22334e}
+[data-theme="dark"] tr:nth-child(even) td{background:#0c1526}
+[data-theme="dark"] tr:hover td{background:#14263f}
+[data-theme="dark"] input,select,textarea{background:#0b1424;color:#dbe7f5;border-color:#2c425f}
+[data-theme="dark"] .pill{background:#123324;color:#7fe3b0;border-color:#1e5c3f}
+[data-theme="dark"] .muted{color:#93a7c4}
+[data-theme="dark"] main details{background:#0d1728;border-color:#263650}
+[data-theme="dark"] .err{color:#ffb3c0;background:#3a1620}
+[data-theme="dark"] button,.btn{background:linear-gradient(100deg,#14665a,#0f7a5c);border-color:#0a5c44}
+[data-theme="dark"] .dash-actions a{background:#101a2c;color:#9fd8ff;border-color:#263650}
+'''
 def donut(title,counts,colors,links):
  total=sum(counts.values());pos=0;stops=[]
  for v,color in zip(counts.values(),colors):
@@ -1062,11 +1089,16 @@ class H(BaseHTTPRequestHandler):
   self.end_headers();self.wfile.write(body.encode() if isinstance(body,str) else body)
  def redirect(self,path,headers=None):self.send('',303,headers=[('Location',path)]+(headers or []))
  def page(self,title,body,u=None):
-  nav=(f'<nav><a href="/">Dashboard</a><details><summary>Tickets</summary><div class="asset-submenu"><a href="/tickets">Ticket Register</a><a href="/tickets/bulk">Bulk Ticket Management</a><a href="/tickets/new">New Ticket</a><a href="/approvals">Ticket Approvals</a><a href="/approval-performance">Approval Performance</a><a href="/approval-delegations">Delegations</a><a href="/assignment-groups">Assignment Groups</a><a href="/fulfilment">Fulfilment</a></div></details><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><details><summary>Reports</summary><div class="asset-submenu"><a href="/reports">Organisation Reports</a><a href="/my-reports">My Reports</a><a href="/agent-performance">Agent Performance</a><a href="/ticket-sla">Ticket SLA Monitoring</a></div></details><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/api-tokens">API Tokens</a><a href="/webhooks">Webhooks</a><a href="/mfa/setup">Two-factor (MFA)</a></div></details><details><summary>Self Service</summary><div class="asset-submenu"><a href="/self-service">Self-Service Centre</a><a href="/catalogue">Service Requests</a><a href="/activity">Recent Activity</a><a href="/catalogue">Services</a><a href="/knowledge">Knowledge Base</a><a href="/knowledge/improvements">Knowledge Improvements</a></div></details><a href="/notifications">Notification Action Centre</a><a href="/tickets/new">Create New Ticket</a><a href="/global-search">Search</a><a href="/logout">Logout</a></nav>' if u else '')
+  _ck=SimpleCookie()
+  try:_ck.load(self.headers.get('Cookie',''))
+  except Exception:pass
+  _theme=_ck.get('genz-theme').value if _ck.get('genz-theme') else 'default'
+  if _theme not in ('default','green','dark'):_theme='default'
+  nav=(f'<nav><a href="/">Dashboard</a><details><summary>Tickets</summary><div class="asset-submenu"><a href="/tickets">Ticket Register</a><a href="/tickets/bulk">Bulk Ticket Management</a><a href="/tickets/new">New Ticket</a><a href="/approvals">Ticket Approvals</a><a href="/approval-performance">Approval Performance</a><a href="/approval-delegations">Delegations</a><a href="/assignment-groups">Assignment Groups</a><a href="/fulfilment">Fulfilment</a></div></details><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><details><summary>Reports</summary><div class="asset-submenu"><a href="/reports">Organisation Reports</a><a href="/my-reports">My Reports</a><a href="/agent-performance">Agent Performance</a><a href="/ticket-sla">Ticket SLA Monitoring</a></div></details><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/api-tokens">API Tokens</a><a href="/webhooks">Webhooks</a><a href="/mfa/setup">Two-factor (MFA)</a></div></details><details><summary>Self Service</summary><div class="asset-submenu"><a href="/self-service">Self-Service Centre</a><a href="/catalogue">Service Requests</a><a href="/activity">Recent Activity</a><a href="/catalogue">Services</a><a href="/knowledge">Knowledge Base</a><a href="/knowledge/improvements">Knowledge Improvements</a></div></details><a href="/notification-actions">Action Centre</a><a href="/notifications">Notifications</a><a href="/tickets/new">Create New Ticket</a><a href="/global-search">Search</a><label style="color:#fff;font-size:13px">Theme <select id="genz-theme" aria-label="Site theme" style="width:auto;padding:4px 6px"><option value="default">Default</option><option value="green">Green</option><option value="dark">Dark</option></select></label><a href="/logout">Logout</a></nav>' if u else '')
   if u:
    with conn() as nc:unread=nc.execute('SELECT count(*) FROM notifications WHERE tenant_id=? AND user_id=? AND read_at IS NULL',(u['tenant_id'],u['id'])).fetchone()[0]
-   nav=nav.replace('<a href="/notifications">Notification Action Centre</a>',f'<a href="/notifications">🔔 Notification Action Centre ({unread})</a>')
-  self.send('<!doctype html><html lang="'+esc(os.environ.get('GENZ_DEFAULT_LANGUAGE','en')[:2].lower())+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' | Genz ITSM</title><link rel="icon" type="image/png" href="/genz-logo.png">'+CSS+'<style>.genz-brand{display:inline-flex;align-items:center;max-width:145px}.genz-brand img{max-width:100%;height:54px;object-fit:contain;transition:transform .2s ease}.genz-brand:hover img,.genz-brand:focus-visible img{transform:scale(1.12)}nav details{display:inline-block;position:relative;margin-left:12px}nav summary{cursor:pointer;color:white}nav details .asset-submenu{position:absolute;top:100%;left:0;background:#142b52;padding:10px;min-width:180px;z-index:5;box-shadow:0 3px 10px #0004}nav details .asset-submenu a{display:block;margin:8px 0;white-space:nowrap}</style><header><a class="genz-brand" href="/" aria-label="Genz ITSM home"><img src="/genz-logo.png" alt="Genz Technology Centre logo"></a>'+nav+'</header><main><h1>'+esc(title)+'</h1>'+body+'<p><button type="button" onclick="if(history.length>1)history.back();else location.assign(\'/\')">Return to previous page</button></p></main></html>')
+   nav=nav.replace('<a href="/notifications">Notifications</a>',f'<a href="/notifications">🔔 Notifications ({unread})</a>')
+  self.send('<!doctype html><html lang="'+esc(os.environ.get('GENZ_DEFAULT_LANGUAGE','en')[:2].lower())+'"'+(f' data-theme="{_theme}"' if _theme!='default' else '')+'><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' | Genz ITSM</title><link rel="icon" type="image/png" href="/genz-logo.png">'+CSS+'<style>.genz-brand{display:inline-flex;align-items:center;max-width:145px}.genz-brand img{max-width:100%;height:54px;object-fit:contain;transition:transform .2s ease}.genz-brand:hover img,.genz-brand:focus-visible img{transform:scale(1.12)}nav details{display:inline-block;position:relative;margin-left:12px}nav summary{cursor:pointer;color:white}nav details .asset-submenu{position:absolute;top:100%;left:0;background:#142b52;padding:10px;min-width:180px;z-index:5;box-shadow:0 3px 10px #0004}nav details .asset-submenu a{display:block;margin:8px 0;white-space:nowrap}</style><header><a class="genz-brand" href="/" aria-label="Genz ITSM home"><img src="/genz-logo.png" alt="Genz Technology Centre logo"></a>'+nav+'</header><main><h1>'+esc(title)+'</h1>'+body+'<p><button type="button" onclick="if(history.length>1)history.back();else location.assign(\'/\')">Return to previous page</button></p></main><script>var _ts=document.getElementById("genz-theme");if(_ts){_ts.value=document.documentElement.dataset.theme||"default";_ts.addEventListener("change",function(){document.documentElement.dataset.theme=this.value;document.cookie="genz-theme="+this.value+";path=/;max-age=31536000;SameSite=Lax";});}</script></html>')
  def user(self):
   ck=SimpleCookie()
   try:ck.load(self.headers.get('Cookie',''))
@@ -1266,18 +1298,18 @@ class H(BaseHTTPRequestHandler):
    ck=SimpleCookie();ck.load(self.headers.get('Cookie',''));s=ck.get('sid');delete_session(s.value) if s else None;return self.redirect('/login',[('Set-Cookie','sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0')])
   if not u:
    login_css="""<style>
-   body{background:radial-gradient(circle at 10% 10%,#28896a 0%,transparent 38%),linear-gradient(135deg,#0b2821,#185441 55%,#0c2a22);min-height:100vh}
+   body{background:radial-gradient(circle at 10% 10%,#284f89 0%,transparent 38%),linear-gradient(135deg,#0b1428,#183054 55%,#0c162a);min-height:100vh}
    header{display:none}main{max-width:1050px;margin:0 auto;padding:clamp(24px,5vw,70px) 20px}main>h1{display:none}
    .genz-login-shell{display:grid;grid-template-columns:1.1fr 0.9fr;min-height:560px;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 28px 80px #0006}
-   .genz-login-hero{background:linear-gradient(145deg,#174e3e,#0c2a21);color:white;padding:48px;display:flex;flex-direction:column;justify-content:center;position:relative}
+   .genz-login-hero{background:linear-gradient(145deg,#172c4e,#0c172a);color:white;padding:48px;display:flex;flex-direction:column;justify-content:center;position:relative}
    .genz-login-hero:after{content:'';position:absolute;right:-70px;bottom:-100px;width:280px;height:280px;border-radius:50%;background:#00d5ff1a;pointer-events:none}
    .genz-login-logo{display:block;width:min(100%,370px);height:auto;transition:transform .25s ease;filter:drop-shadow(0 10px 22px #0007)}
    .genz-login-logo:hover{transform:scale(1.05)}.genz-login-hero h2{font-size:clamp(26px,3vw,38px);line-height:1.18;margin:26px 0 12px;color:#fff}
-   .genz-login-hero p{color:#2c966e;line-height:1.7}.genz-login-panel{padding:clamp(28px,4vw,60px);display:flex;flex-direction:column;justify-content:center}
-   .genz-login-panel h2{font-size:30px;margin:0 0 6px}.genz-login-panel p{color:#527b6d;margin:0 0 22px}
-   .genz-login-panel input,.genz-login-panel select{width:100%;height:46px;background:#2c9678}
-   .genz-login-panel input:focus,.genz-login-panel select:focus{outline:2px solid #2c9668;outline-offset:2px}
-   .genz-login-panel button{width:100%;padding:14px;margin-top:16px;background:linear-gradient(90deg,#2c9672,#2c9652);font-weight:700;font-size:16px}
+   .genz-login-hero p{color:#2c5d96;line-height:1.7}.genz-login-panel{padding:clamp(28px,4vw,60px);display:flex;flex-direction:column;justify-content:center}
+   .genz-login-panel h2{font-size:30px;margin:0 0 6px}.genz-login-panel p{color:#52637b;margin:0 0 22px}
+   .genz-login-panel input,.genz-login-panel select{width:100%;height:46px;background:#2c5396}
+   .genz-login-panel input:focus,.genz-login-panel select:focus{outline:2px solid #2c6396;outline-offset:2px}
+   .genz-login-panel button{width:100%;padding:14px;margin-top:16px;background:linear-gradient(90deg,#2c5996,#2c7996);font-weight:700;font-size:16px}
    .genz-login-panel .login-note{font-size:12px;text-align:center;margin-top:18px}
    @media(max-width:720px){.genz-login-shell{grid-template-columns:1fr}.genz-login-hero{padding:26px}.genz-login-logo{width:220px}.genz-login-hero h2{font-size:25px;margin:10px 0 5px}.genz-login-panel{padding:30px}}
    @media(prefers-reduced-motion:reduce){.genz-login-logo{transition:none}}
@@ -1572,6 +1604,182 @@ class H(BaseHTTPRequestHandler):
     body='<div class="card"><table><tr><th>Service</th><th>Description</th></tr>'+''.join(f'<tr><td><a href="/catalogue/service/{x["id"]}">{esc(x["service_name"])}</a></td><td>{esc(x["description"])}</td></tr>' for x in rows)+'</table></div>'
     if role=='admin':body+='<div class="card"><form method="post" action="/catalogue">'+self.token()+'<label>Service name</label><input name="service_name" required><label>Description</label><textarea name="description"></textarea><p><button>Add service</button></p></form></div>'
     return self.page('Service Catalogue',body,u)
+   if path.path=='/workflow-records':
+    # Phase 10.24: read-only tenant-scoped workflow records, not notification counts.
+    kind=q.get('type',['approvals'])[0]
+    state=q.get('state',['pending'])[0]
+    if kind not in ('approvals','fulfilment'):kind='approvals'
+    if state not in ('pending','completed','all'):state='pending'
+    done_states=('approved','rejected') if kind=='approvals' else ('completed',)
+    rows=[]
+    if kind=='approvals':
+     if u['role']=='requester':
+      rows=c.execute('SELECT a.id,a.state,a.ticket_id,k.title FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? AND k.requester_id=? ORDER BY a.id DESC LIMIT 200',(t,u['id'])).fetchall()
+     elif self.can(c,u,'approvals.view'):
+      rows=c.execute('SELECT a.id,a.state,a.ticket_id,k.title FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? ORDER BY a.id DESC LIMIT 200',(t,)).fetchall()
+    else:
+     # The fulfilment schema is additive and may be absent in older databases.
+     tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()} if not PG_MODE else set()
+     if 'fulfilment_tasks' in tables:
+      if u['role']=='admin':
+       rows=c.execute('SELECT f.id,f.state,f.ticket_id,k.title FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id WHERE f.tenant_id=? ORDER BY f.id DESC LIMIT 200',(t,)).fetchall()
+      elif u['role']=='requester':
+       rows=c.execute('SELECT f.id,f.state,f.ticket_id,k.title FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id WHERE f.tenant_id=? AND k.requester_id=? ORDER BY f.id DESC LIMIT 200',(t,u['id'])).fetchall()
+      elif 'fulfilment_task_assignments' in tables:
+       rows=c.execute('SELECT DISTINCT f.id,f.state,f.ticket_id,k.title FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id JOIN fulfilment_task_assignments a ON a.task_id=f.id AND a.tenant_id=f.tenant_id WHERE f.tenant_id=? AND a.assignee_id=? ORDER BY f.id DESC LIMIT 200',(t,u['id'])).fetchall()
+    rows=[r for r in rows if state=='all' or ((str(r['state']).lower() in done_states)==(state=='completed'))]
+    body='<div class="card"><h2>Workflow records</h2><p class="muted">Showing up to 200 accessible records. These are actual workflow records, not notifications. Ticket details enforce their own access checks.</p>'
+    for group in ('approvals','fulfilment'):
+     body+='<p>'+esc(group.title())+': '+' '.join('<a class="btn" href="/workflow-records?type='+group+'&amp;state='+v+'">'+v.title()+'</a>' for v in ('pending','completed','all'))+'</p>'
+    body+='<table><tr><th>ID</th><th>Ticket</th><th>Workflow state</th><th>Action</th></tr>'
+    for r in rows:
+     body+='<tr><td>'+str(r['id'])+'</td><td>'+esc(r['title'])+'</td><td>'+esc(r['state'])+'</td><td><a href="/tickets/'+str(r['ticket_id'])+'">View ticket</a></td></tr>'
+    if not rows:body+='<tr><td colspan="4">No accessible matching records.</td></tr>'
+    body+='</table><p><a href="/notification-actions">Return to Action Centre</a></p></div>'
+    return self.page('Workflow Records',body,u)
+   if path.path=='/notification-actions':
+    # Read-only, user- and tenant-scoped action centre. No cross-user aggregation.
+    selected=q.get('status',['unread'])[0]
+    if selected not in ('all','unread','read'):selected='unread'
+    category=q.get('category',['all'])[0]
+    if category not in ('all','tickets','approvals','assets','fulfilment','other'):category='all'
+    records=c.execute('SELECT id,message,created_at,read_at,target_url FROM notifications WHERE tenant_id=? AND user_id=? ORDER BY id DESC LIMIT 250',(t,u['id'])).fetchall()
+    def action_category(target):
+     target=urllib.parse.urlsplit(target or '').path
+     if target.startswith('/tickets'):return 'tickets'
+     if target.startswith(('/approvals','/approval-')):return 'approvals'
+     if target.startswith(('/assets','/asset-','/change-requests','/serial-corrections')):return 'assets'
+     if target.startswith('/fulfilment'):return 'fulfilment'
+     return 'other'
+    # Enrich only exact ticket destinations, using tenant-scoped records.
+    # Unknown destinations never receive an invented priority or deadline.
+    ticket_info={}
+    for notice in records:
+     dest=urllib.parse.urlsplit(notice['target_url'] or '').path
+     parts=dest.split('/')
+     if len(parts)==3 and parts[1]=='tickets' and parts[2].isdigit():
+      tid=int(parts[2])
+      if tid not in ticket_info:
+       ticket_info[tid]=c.execute('SELECT priority,status,due_at,assignee_id,requester_id FROM tickets WHERE tenant_id=? AND id=?',(t,tid)).fetchone()
+    owners={r['id']:r['username'] for r in c.execute('SELECT id,username FROM users WHERE tenant_id=?',(t,)).fetchall()}
+    def ticket_context(notice):
+     dest=urllib.parse.urlsplit(notice['target_url'] or '').path.split('/')
+     if len(dest)!=3 or dest[1]!='tickets' or not dest[2].isdigit():return ('Not specified','Not specified','Not specified','Not specified')
+     info=ticket_info.get(int(dest[2]))
+     if not info:return ('Unavailable','Unavailable','Unavailable','Unavailable')
+     # Only reveal ticket attributes to its requester or authorised ticket staff.
+     if info['requester_id']!=u['id'] and not self.can(c,u,'ticket.manage'):
+      return ('Restricted','Restricted','Restricted','Restricted')
+     state=info['status'] or 'Unknown'
+     due=info['due_at'] or ''
+     overdue='Yes' if due and due < now() and state.lower() not in ('resolved','closed','cancelled') else 'No' if due else 'Not specified'
+     return (info['priority'] or 'Not specified',state,overdue,owners.get(info['assignee_id'],'Unassigned') if info['assignee_id'] else 'Unassigned')
+    priority_filter=q.get('priority',['all'])[0]
+    if priority_filter not in ('all','Critical','High','Medium','Low'):priority_filter='all'
+    queue_filter=q.get('queue',['all'])[0]
+    if queue_filter not in ('all','outstanding','completed','overdue'):queue_filter='all'
+    overdue_filter=q.get('overdue',['all'])[0]
+    if overdue_filter not in ('all','yes','no'):overdue_filter='all'
+    totals={'all':len(records),'unread':sum(not x['read_at'] for x in records),'read':sum(bool(x['read_at']) for x in records)}
+    visible=[x for x in records if (selected=='all' or (not x['read_at'])==(selected=='unread')) and (category=='all' or action_category(x['target_url'])==category)]
+    visible=[x for x in visible if (priority_filter=='all' or ticket_context(x)[0]==priority_filter) and (overdue_filter=='all' or ticket_context(x)[2].lower()==overdue_filter)]
+    # Queue membership is based on actual linked ticket status, never read/unread state.
+    if queue_filter!='all':
+     def in_queue(x):
+      _,state,late,_=ticket_context(x)
+      if state in ('Not specified','Unavailable','Restricted'):return False
+      done=state.lower() in ('resolved','closed','cancelled')
+      return (queue_filter=='completed' and done) or (queue_filter=='outstanding' and not done) or (queue_filter=='overdue' and late=='Yes')
+     visible=[x for x in visible if in_queue(x)]
+    # Read-only workflow summary for the currently filtered, authorised notifications.
+    actionable=[(x,ticket_context(x)) for x in visible]
+    linked=[v for x,v in actionable if v[1] not in ('Not specified','Unavailable','Restricted')]
+    outstanding=sum(v[1].lower() not in ('closed','resolved','cancelled') for v in linked)
+    overdue_count=sum(v[2]=='Yes' for v in linked)
+    high_count=sum(v[0] in ('Critical','High') and v[1].lower() not in ('closed','resolved','cancelled') for v in linked)
+    completed=sum(v[1].lower() in ('closed','resolved','cancelled') for v in linked)
+    # Supplement ticket insights with a tenant-scoped approval workflow summary.
+    # This is an aggregate of approvals on tickets the user may view, not a
+    # notification-read count or a claim about who must approve next.
+    if u['role']=='requester':
+     approval_rows=c.execute('SELECT a.state,COUNT(*) AS n FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? AND k.requester_id=? GROUP BY a.state',(t,u['id'])).fetchall()
+    elif self.can(c,u,'approvals.view'):
+     approval_rows=c.execute('SELECT state,COUNT(*) AS n FROM approvals WHERE tenant_id=? GROUP BY state',(t,)).fetchall()
+    else:
+     approval_rows=[]
+    approval_counts={str(r['state']).lower():r['n'] for r in approval_rows}
+    approval_pending=approval_counts.get('pending',0)
+    approval_decided=sum(n for state,n in approval_counts.items() if state in ('approved','rejected'))
+    # Phase 10.20: record-backed, tenant-scoped asset and fulfilment summaries.
+    # A requester sees only records they initiated or tickets they requested.
+    # Tenant-wide aggregates are limited to administrators.
+    # Additive, idempotent repair of the original fulfilment schema for this tenant DB.
+    # Existing tables and records are preserved; no demo tasks are generated.
+    if not PG_MODE:
+     fulfilment_schema(c)
+    # Read-only schema detection: older tenant databases may not have fulfilment tables.
+    tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    has_asset='asset_approvals' in tables
+    has_fulfil='fulfilment_tasks' in tables
+    has_assignment='fulfilment_task_assignments' in tables
+    asset_rows=[]
+    fulfil_rows=[]
+    if has_asset:
+     if u['role']=='admin':
+      asset_rows=c.execute('SELECT state,COUNT(*) AS n FROM asset_approvals WHERE tenant_id=? GROUP BY state',(t,)).fetchall()
+     elif u['role']=='requester':
+      asset_rows=c.execute('SELECT state,COUNT(*) AS n FROM asset_approvals WHERE tenant_id=? AND requested_by=? GROUP BY state',(t,u['id'])).fetchall()
+    if has_fulfil:
+     if u['role']=='admin':
+      fulfil_rows=c.execute('SELECT state,COUNT(*) AS n FROM fulfilment_tasks WHERE tenant_id=? GROUP BY state',(t,)).fetchall()
+     elif u['role']=='requester':
+      fulfil_rows=c.execute('SELECT f.state,COUNT(*) AS n FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id WHERE f.tenant_id=? AND k.requester_id=? GROUP BY f.state',(t,u['id'])).fetchall()
+     elif has_assignment:
+      fulfil_rows=c.execute('SELECT f.state,COUNT(*) AS n FROM fulfilment_tasks f JOIN fulfilment_task_assignments a ON a.task_id=f.id AND a.tenant_id=f.tenant_id WHERE f.tenant_id=? AND a.assignee_id=? GROUP BY f.state',(t,u['id'])).fetchall()
+    asset_counts={str(r['state']).lower():r['n'] for r in asset_rows}
+    fulfil_counts={str(r['state']).lower():r['n'] for r in fulfil_rows}
+    asset_pending=asset_counts.get('pending',0) if has_asset else 'Not available'
+    asset_decided=(asset_counts.get('approved',0)+asset_counts.get('rejected',0)) if has_asset else 'Not available'
+    fulfil_available=has_fulfil and (u['role'] in ('admin','requester') or has_assignment)
+    fulfil_pending=fulfil_counts.get('pending',0) if fulfil_available else 'Not available'
+    fulfil_completed=fulfil_counts.get('completed',0) if fulfil_available else 'Not available'
+    # Phase 10.21: explain optional workflow availability without modifying the DB.
+    readiness=[('Asset approvals',has_asset, 'asset_approvals'),
+               ('Fulfilment tasks',has_fulfil, 'fulfilment_tasks'),
+               ('Fulfilment assignments',has_assignment, 'fulfilment_task_assignments')]
+    readiness_html='<div class="card"><h3>Workflow data readiness</h3><p class="muted">Read-only checks for optional tables in this tenant database. Missing tables do not mean zero tasks.</p><table><thead><tr><th>Workflow</th><th>Availability</th></tr></thead><tbody>'
+    for workflow,available,table_name in readiness:
+     readiness_html+='<tr><td>'+esc(workflow)+'</td><td>'+('Available' if available else 'Not configured')+'</td></tr>'
+    readiness_html+='</tbody></table><p class="muted">This page does not create tables or change workflow records. Access to individual actions remains permission-controlled.</p></div>'
+    body='<div class="card"><h2>My notification actions</h2><p class="muted">Only notifications assigned to your account in this organisation are shown. Open an item to view its authorised destination.</p>'
+    body+=readiness_html
+    body+='<div class="grid">'+''.join('<div class="card"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></div>' for label,value in (('Outstanding linked tickets',outstanding),('Overdue linked tickets',overdue_count),('High/Critical outstanding',high_count),('Completed linked tickets',completed)))+'</div>'
+    body+='<div class="grid"><div class="card"><h3>Pending approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_pending)+'</p></div><div class="card"><h3>Decided approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_decided)+'</p></div></div>'
+    body+='<div class="grid">'+''.join('<div class="card"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></div>' for label,value in (('Pending asset approvals',asset_pending),('Decided asset approvals',asset_decided),('Pending fulfilment tasks',fulfil_pending),('Completed fulfilment tasks',fulfil_completed)))+'</div>'
+    body+='<p class="muted">Asset and fulfilment figures reflect workflow records, not notification read status. Not available means the supporting table is absent or the scope cannot be calculated. Administrators see tenant totals; requesters see their own requests; other staff see assigned fulfilment tasks only. <a href="/asset-approvals">Asset approvals</a> · <a href="/fulfilment">Fulfilment centre</a></p>'
+    body+='<p class="muted">Approval totals come from the approval workflow: requesters see approvals on their own tickets; authorised approval viewers see tenant totals. They do not represent unread notifications or individual assigned approval tasks.</p>'
+    body+='<p class="muted">Widgets count ticket-linked notifications in the current filtered list, not unique tickets or all organisation work.</p>'
+    body+='<div class="genz-context"><strong>Summary</strong> '+' '.join('<a href="/notification-actions?status='+key+'">'+key.title()+': '+str(totals[key])+'</a>' for key in ('all','unread','read'))+'</div>'
+    body+='<p>Category: '+' '.join('<a class="btn" href="/notification-actions?status='+selected+'&category='+cat+'">'+cat.title()+'</a>' for cat in ('all','tickets','approvals','assets','fulfilment','other'))+'</p>'
+    # Phase 10.23: per-user notification workflow queues; record access remains enforced by destination handlers.
+    workflow_counts={kind:sum(action_category(n['target_url'])==kind for n in records) for kind in ('tickets','approvals','assets','fulfilment','other')}
+    body+='<p><a class="btn" href="/workflow-records">Browse workflow records (approvals and fulfilment)</a></p>'
+    body+='<div class="card"><h3>Workflow notification queues</h3><p class="muted">Counts are notifications addressed to you, not workflow record totals. Open Action enforces destination permissions.</p><div class="grid">'
+    for kind in ('tickets','approvals','assets','fulfilment','other'):
+     body+='<div class="card"><strong>'+esc(kind.title())+'</strong><p>'+str(workflow_counts[kind])+' notifications</p><a class="btn" href="/notification-actions?category='+kind+'&amp;status=all">View queue</a></div>'
+    body+='</div><p>Workflow directories: <a href="/tickets">Tickets</a> · <a href="/approvals">Approvals</a> · <a href="/asset-approvals">Asset approvals</a> · <a href="/fulfilment">Fulfilment</a>. Directory permissions are checked when opened.</p></div>'
+    body+='<p>Priority: '+ ' '.join('<a class="btn" href="/notification-actions?priority='+v+'">'+v+'</a>' for v in ('all','Critical','High','Medium','Low'))+'</p>'
+    body+='<p>Ticket action queue: '+ ' '.join('<a class="btn" href="/notification-actions?status=all&amp;queue='+v+'">'+v.title()+'</a>' for v in ('all','outstanding','overdue','completed'))+'</p>'
+    body+='<p class="muted">Queue filters apply to authorised ticket-linked notifications only. Approval, asset and fulfilment workflows remain accessible through their existing action centres.</p>'
+    body+='<p>Overdue: '+ ' '.join('<a class="btn" href="/notification-actions?overdue='+v+'">'+v.title()+'</a>' for v in ('all','yes','no'))+'</p>'
+    body+='<p class="muted">Priority, owner and overdue indicators are available for linked tickets only. Other workflows remain unspecified until verified.</p>'
+    body+='<div style="overflow-x:auto"><table><thead><tr><th>Notification</th><th>Category</th><th>Received</th><th>Status</th><th>Priority</th><th>Work status</th><th>Overdue</th><th>Responsible</th><th>Action</th></tr></thead><tbody>'
+    for x in visible:
+     priority,work_status,overdue,responsible=ticket_context(x)
+     body+='<tr><td>'+esc(x['message'])+'</td><td>'+esc(action_category(x['target_url']).title())+'</td><td>'+esc(x['created_at'])+'</td><td>'+('Read' if x['read_at'] else 'Unread')+'</td><td>'+esc(priority)+'</td><td>'+esc(work_status)+'</td><td>'+esc(overdue)+'</td><td>'+esc(responsible)+'</td><td><a class="btn" href="/notifications/open/'+str(x['id'])+'">Open action</a></td></tr>'
+    if not visible:body+='<tr><td colspan="9">No matching actions.</td></tr>'
+    body+='</tbody></table></div><p><a href="/notifications">Notification history</a></p></div>'
+    return self.page('Notification Action Centre',body,u)
    if path.path=='/notifications':
     # GENZ_V116_ACTION_CENTRE
     view=q.get('view',['all'])[0];kind=q.get('type',['all'])[0]
