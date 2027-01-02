@@ -169,8 +169,8 @@ class H(BaseHTTPRequestHandler):
        c.execute('INSERT INTO tenant_subscriptions(tenant_id,plan,status,contact_email,created_at,renewal_date) VALUES(?,?,?,?,?,?)',(tid,plan,'active',email,app.now(),expiry))
        uid=c.execute('INSERT INTO users(tenant_id,username,role,password,active,recovery_email,email_verified) VALUES(?,?,?,?,0,?,0)',(tid,admin,'admin',app.hashpw(secrets.token_urlsafe(32)),email)).lastrowid
        c.execute('INSERT INTO tenant_invitations(tenant_id,user_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)',(tid,uid,digest,int(time.time())+86400,app.now()))
-       for kind in ['Computer','Printer','Server','Network','POS','Television','Other']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
-       for loc in ['Main office','IT Department']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
+       for kind in app.industry_pack(industry if fn=='platform_dashboard.py' else args.industry)['asset_types']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
+       for loc in app.industry_pack(industry if fn=='platform_dashboard.py' else args.industry)['locations']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
        for service in TEMPLATES[industry]:c.execute('INSERT INTO service_catalogue(tenant_id,service_name,description) VALUES(?,?,?)',(tid,service,'Industry starter service'))
        c.execute('INSERT INTO tenant_provisioning(tenant_id,template,provisioned_at) VALUES(?,?,?)',(tid,industry,app.now()))
        c.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'tenant_provisioned',industry+' / '+plan,app.now()))

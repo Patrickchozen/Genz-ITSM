@@ -40,8 +40,8 @@ def main():
      c.execute('INSERT INTO organization_settings(tenant_id,display_name,industry,approval_required) VALUES(?,?,?,1)',(tid,args.name,args.industry))
      c.execute('INSERT INTO tenant_subscriptions(tenant_id,plan,status,contact_email,created_at) VALUES(?,?,?,?,?)',(tid,args.plan,'active',args.email,app.now()))
      uid=c.execute('INSERT INTO users(tenant_id,username,role,password,active) VALUES(?,?,?,?,1)',(tid,args.admin,'admin',app.hashpw(password))).lastrowid
-     for kind in ['Computer','Printer','Server','Network','POS','Television','Other']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
-     for loc in ['Main office','IT Department']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
+     for kind in app.industry_pack(industry if fn=='platform_dashboard.py' else args.industry)['asset_types']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
+     for loc in app.industry_pack(industry if fn=='platform_dashboard.py' else args.industry)['locations']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
      c.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'tenant_created',args.name+' / '+args.plan,app.now()))
    app.registry_sync_member(tid,args.admin,uid,'admin',1)
    print('Created tenant',code,'with administrator',args.admin)
