@@ -222,17 +222,8 @@ CREATE TABLE IF NOT EXISTS memberships(tenant_id INTEGER NOT NULL,user_id INTEGE
 CREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(sid_hash TEXT PRIMARY KEY,user_id INTEGER NOT NULL,tenant_id INTEGER NOT NULL,csrf TEXT NOT NULL,expires_at INTEGER NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,username TEXT,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);''')
-PG_DDL="CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY,name TEXT UNIQUE);\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),username TEXT NOT NULL,role TEXT NOT NULL,password TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, recovery_email TEXT, email_verified INTEGER NOT NULL DEFAULT 0,totp_secret TEXT,totp_enabled INTEGER NOT NULL DEFAULT 0,recovery_codes TEXT,UNIQUE(tenant_id,username));\nCREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),title TEXT NOT NULL,description TEXT,category TEXT NOT NULL DEFAULT 'General',priority TEXT NOT NULL DEFAULT 'Medium',status TEXT NOT NULL DEFAULT 'New',requester_id INTEGER NOT NULL REFERENCES users(id),assignee_id INTEGER REFERENCES users(id),asset_id INTEGER,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,due_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,ticket_id INTEGER NOT NULL REFERENCES tickets(id),author_id INTEGER NOT NULL REFERENCES users(id),body TEXT NOT NULL,internal INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS assets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),tag TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,location TEXT,status TEXT NOT NULL DEFAULT 'Active', created_by INTEGER REFERENCES users(id), condition TEXT, issued_to TEXT, issue_date TEXT, return_date TEXT, serial_number TEXT,UNIQUE(tenant_id,tag));\nCREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),ticket_id INTEGER NOT NULL REFERENCES tickets(id),state TEXT NOT NULL DEFAULT 'Pending',decided_by INTEGER REFERENCES users(id),decided_at TEXT);\nCREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,at TEXT NOT NULL);\nCREATE INDEX IF NOT EXISTS idx_ticket_tenant_status ON tickets(tenant_id,status);\nCREATE INDEX IF NOT EXISTS idx_asset_tenant ON assets(tenant_id);\nCREATE TABLE IF NOT EXISTS organization_settings(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',approval_required INTEGER NOT NULL DEFAULT 1,language TEXT NOT NULL DEFAULT 'en',timezone TEXT NOT NULL DEFAULT 'UTC',currency TEXT NOT NULL DEFAULT 'USD',date_format TEXT NOT NULL DEFAULT 'YYYY-MM-DD',audit_retention_days INTEGER NOT NULL DEFAULT 365,session_hours INTEGER NOT NULL DEFAULT 8,password_min_length INTEGER NOT NULL DEFAULT 12);\nCREATE TABLE IF NOT EXISTS tenant_subscriptions(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),plan TEXT NOT NULL DEFAULT 'Trial',status TEXT NOT NULL DEFAULT 'active',contact_email TEXT,created_at TEXT NOT NULL,renewal_date TEXT);\nCREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_provisioning(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL UNIQUE,template TEXT NOT NULL,provisioned_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS asset_approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL REFERENCES assets(id),requested_by INTEGER NOT NULL REFERENCES users(id),state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER REFERENCES users(id),decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS service_catalogue(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,service_name TEXT NOT NULL,description TEXT,active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL REFERENCES users(id),message TEXT NOT NULL,created_at TEXT NOT NULL,read_at TEXT, target_url TEXT);\nCREATE TABLE IF NOT EXISTS asset_types(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_locations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_movements(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,old_status TEXT,new_status TEXT,issued_to TEXT,issue_date TEXT,return_date TEXT,condition TEXT,notes TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS audit_details(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,before_json TEXT,after_json TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS departments(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS employees(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,department_id INTEGER REFERENCES departments(id),active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS asset_change_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,requested_by INTEGER NOT NULL,proposed_json TEXT NOT NULL,old_json TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER,decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS handover_forms(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,created_by INTEGER NOT NULL,recipient TEXT NOT NULL,extra_fields TEXT NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS user_permissions(tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,permission TEXT NOT NULL,allowed INTEGER NOT NULL,PRIMARY KEY(tenant_id,user_id,permission));\nCREATE TABLE IF NOT EXISTS knowledge_articles(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,visibility TEXT NOT NULL DEFAULT 'Internal',status TEXT NOT NULL DEFAULT 'Draft',created_by INTEGER NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS canned_responses(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created_by INTEGER NOT NULL);\nCREATE TABLE IF NOT EXISTS import_batches(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,created_at TEXT NOT NULL,imported INTEGER NOT NULL,errors TEXT);\nCREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,recipient_user_id INTEGER NOT NULL,channel TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Pending',created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS serial_correction_requests(id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, asset_id INTEGER NOT NULL, requested_by INTEGER NOT NULL, old_serial TEXT, proposed_serial TEXT, reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'Pending', decided_by INTEGER, decided_at TEXT, created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS password_reset_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',requested_at TEXT NOT NULL,handled_by INTEGER,handled_at TEXT);\nCREATE TABLE IF NOT EXISTS email_reset_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at INTEGER NOT NULL);"
+PG_DDL="CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY,name TEXT UNIQUE);\nCREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),username TEXT NOT NULL,role TEXT NOT NULL,password TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, recovery_email TEXT, email_verified INTEGER NOT NULL DEFAULT 0,totp_secret TEXT,totp_enabled INTEGER NOT NULL DEFAULT 0,recovery_codes TEXT,UNIQUE(tenant_id,username));\nCREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),title TEXT NOT NULL,description TEXT,category TEXT NOT NULL DEFAULT 'General',priority TEXT NOT NULL DEFAULT 'Medium',status TEXT NOT NULL DEFAULT 'New',requester_id INTEGER NOT NULL REFERENCES users(id),assignee_id INTEGER REFERENCES users(id),asset_id INTEGER,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,due_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,ticket_id INTEGER NOT NULL REFERENCES tickets(id),author_id INTEGER NOT NULL REFERENCES users(id),body TEXT NOT NULL,internal INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS assets(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),tag TEXT NOT NULL,name TEXT NOT NULL,kind TEXT NOT NULL,location TEXT,status TEXT NOT NULL DEFAULT 'Active', created_by INTEGER REFERENCES users(id), condition TEXT, issued_to TEXT, issue_date TEXT, return_date TEXT, serial_number TEXT,UNIQUE(tenant_id,tag));\nCREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),ticket_id INTEGER NOT NULL REFERENCES tickets(id),state TEXT NOT NULL DEFAULT 'Pending',decided_by INTEGER REFERENCES users(id),decided_at TEXT);\nCREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,at TEXT NOT NULL);\nCREATE INDEX IF NOT EXISTS idx_ticket_tenant_status ON tickets(tenant_id,status);\nCREATE INDEX IF NOT EXISTS idx_asset_tenant ON assets(tenant_id);\nCREATE TABLE IF NOT EXISTS organization_settings(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',approval_required INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS tenant_subscriptions(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),plan TEXT NOT NULL DEFAULT 'Trial',status TEXT NOT NULL DEFAULT 'active',contact_email TEXT,created_at TEXT NOT NULL,renewal_date TEXT);\nCREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS tenant_provisioning(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL UNIQUE,template TEXT NOT NULL,provisioned_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS asset_approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL REFERENCES assets(id),requested_by INTEGER NOT NULL REFERENCES users(id),state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER REFERENCES users(id),decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS service_catalogue(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,service_name TEXT NOT NULL,description TEXT,active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL REFERENCES users(id),message TEXT NOT NULL,created_at TEXT NOT NULL,read_at TEXT, target_url TEXT);\nCREATE TABLE IF NOT EXISTS asset_types(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_locations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS asset_movements(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,old_status TEXT,new_status TEXT,issued_to TEXT,issue_date TEXT,return_date TEXT,condition TEXT,notes TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS audit_details(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,before_json TEXT,after_json TEXT,at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS departments(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,UNIQUE(tenant_id,name));\nCREATE TABLE IF NOT EXISTS employees(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,name TEXT NOT NULL,department_id INTEGER REFERENCES departments(id),active INTEGER NOT NULL DEFAULT 1);\nCREATE TABLE IF NOT EXISTS asset_change_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,requested_by INTEGER NOT NULL,proposed_json TEXT NOT NULL,old_json TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',reason TEXT,decided_by INTEGER,decided_at TEXT,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS handover_forms(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,asset_id INTEGER NOT NULL,created_by INTEGER NOT NULL,recipient TEXT NOT NULL,extra_fields TEXT NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS user_permissions(tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,permission TEXT NOT NULL,allowed INTEGER NOT NULL,PRIMARY KEY(tenant_id,user_id,permission));\nCREATE TABLE IF NOT EXISTS knowledge_articles(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,visibility TEXT NOT NULL DEFAULT 'Internal',status TEXT NOT NULL DEFAULT 'Draft',created_by INTEGER NOT NULL,created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS canned_responses(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created_by INTEGER NOT NULL);\nCREATE TABLE IF NOT EXISTS import_batches(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,created_at TEXT NOT NULL,imported INTEGER NOT NULL,errors TEXT);\nCREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,recipient_user_id INTEGER NOT NULL,channel TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Pending',created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS serial_correction_requests(id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, asset_id INTEGER NOT NULL, requested_by INTEGER NOT NULL, old_serial TEXT, proposed_serial TEXT, reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'Pending', decided_by INTEGER, decided_at TEXT, created_at TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS password_reset_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',requested_at TEXT NOT NULL,handled_by INTEGER,handled_at TEXT);\nCREATE TABLE IF NOT EXISTS email_reset_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at INTEGER NOT NULL);"
 ANNOUNCE_DDL='''CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL REFERENCES tenants(id),title TEXT NOT NULL,body TEXT NOT NULL,created_by INTEGER NOT NULL REFERENCES users(id),created_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS announcement_reads(announcement_id INTEGER NOT NULL REFERENCES announcements(id),user_id INTEGER NOT NULL REFERENCES users(id),read_at TEXT NOT NULL,PRIMARY KEY(announcement_id,user_id));'''
-API_DDL='''CREATE TABLE IF NOT EXISTS api_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,scopes TEXT NOT NULL DEFAULT 'read',created_at TEXT NOT NULL,last_used_at TEXT,revoked_at TEXT);CREATE TABLE IF NOT EXISTS webhooks(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,url TEXT NOT NULL,events TEXT NOT NULL DEFAULT '[]',secret TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS webhook_deliveries(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,webhook_id INTEGER NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Pending',response_code INTEGER,created_at TEXT NOT NULL,delivered_at TEXT);'''
-def emit_event(c,tid,event,payload):
- try:
-  hooks=c.execute('SELECT * FROM webhooks WHERE tenant_id=? AND active=1',(tid,)).fetchall()
- except Exception:return
- for h in hooks:
-  try:evs=json.loads(h['events'] or '[]')
-  except Exception:evs=[]
-  if event in evs or '*' in evs:c.execute('INSERT INTO webhook_deliveries(tenant_id,webhook_id,event,payload,status,created_at) VALUES(?,?,?,?,?,?)',(tid,h['id'],event,json.dumps(payload),'Pending',now()))
 def tenant_active(tid):
  # Registry is authoritative for subscription state; tenant DBs keep a mirror row for legacy queries.
  try:
@@ -299,7 +290,7 @@ CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY,tenant_id INTEGER NO
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,object_type TEXT NOT NULL,object_id INTEGER NOT NULL,at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_ticket_tenant_status ON tickets(tenant_id,status);CREATE INDEX IF NOT EXISTS idx_asset_tenant ON assets(tenant_id);''')
   # Additive v0.4 migration. Existing tickets, assets and users remain unchanged.
-  c.executescript('''CREATE TABLE IF NOT EXISTS organization_settings(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',approval_required INTEGER NOT NULL DEFAULT 1,language TEXT NOT NULL DEFAULT 'en',timezone TEXT NOT NULL DEFAULT 'UTC',currency TEXT NOT NULL DEFAULT 'USD',date_format TEXT NOT NULL DEFAULT 'YYYY-MM-DD',audit_retention_days INTEGER NOT NULL DEFAULT 365,session_hours INTEGER NOT NULL DEFAULT 8,password_min_length INTEGER NOT NULL DEFAULT 12);
+  c.executescript('''CREATE TABLE IF NOT EXISTS organization_settings(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),display_name TEXT NOT NULL,industry TEXT NOT NULL DEFAULT 'General',approval_required INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS tenant_subscriptions(tenant_id INTEGER PRIMARY KEY REFERENCES tenants(id),plan TEXT NOT NULL DEFAULT 'Trial',status TEXT NOT NULL DEFAULT 'active',contact_email TEXT,created_at TEXT NOT NULL,renewal_date TEXT);
 CREATE TABLE IF NOT EXISTS platform_audit(id INTEGER PRIMARY KEY,tenant_id INTEGER,action TEXT NOT NULL,detail TEXT,at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tenant_invitations(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at TEXT NOT NULL);
@@ -351,10 +342,6 @@ CREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_
   if 'recovery_codes' not in ucols:c.execute('ALTER TABLE users ADD COLUMN recovery_codes TEXT')
   c.execute("CREATE TABLE IF NOT EXISTS email_reset_tokens(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,user_id INTEGER NOT NULL,token_hash TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL,used_at INTEGER,created_at INTEGER NOT NULL)")
   c.executescript(ANNOUNCE_DDL)
-  c.executescript(API_DDL)
-  _ocols={r[1] for r in c.execute('PRAGMA table_info(organization_settings)')}
-  for _ocol,_odef in [('language',"TEXT NOT NULL DEFAULT 'en'"),('timezone',"TEXT NOT NULL DEFAULT 'UTC'"),('currency',"TEXT NOT NULL DEFAULT 'USD'"),('date_format',"TEXT NOT NULL DEFAULT 'YYYY-MM-DD'"),('audit_retention_days','INTEGER NOT NULL DEFAULT 365'),('session_hours','INTEGER NOT NULL DEFAULT 8'),('password_min_length','INTEGER NOT NULL DEFAULT 12')]:
-   if _ocol not in _ocols:c.execute(f'ALTER TABLE organization_settings ADD COLUMN {_ocol} {_odef}')
   if seed_demo and not c.execute('SELECT 1 FROM tenants').fetchone():
    for tenant in ['genz','retail']:
     tid=c.execute('INSERT INTO tenants(name) VALUES(?)',(tenant,)).lastrowid
@@ -365,14 +352,6 @@ CREATE TABLE IF NOT EXISTS outbound_notifications(id INTEGER PRIMARY KEY,tenant_
      demo_pw=secrets.token_urlsafe(18);print(f'GENZ SEED LOGIN (shown once) tenant={tenant} user={role} password={demo_pw}')
      c.execute('INSERT INTO users(tenant_id,username,role,password) VALUES(?,?,?,?)',(tid,role,role,hashpw(demo_pw)))
     c.execute('INSERT INTO assets(tenant_id,tag,name,kind,location) VALUES(?,?,?,?,?)',(tid,'PC-001','Front Desk Computer','Computer','Main office'))
-def _mfa_startup_warning():
- if len(os.environ.get('GENZ_MFA_KEY',''))>=12:return
- try:
-  for cand in tenant_candidates():
-   set_tenant_context(path=cand)
-   with conn() as c:
-    if c.execute('SELECT 1 FROM users WHERE totp_enabled=1 LIMIT 1').fetchone():print('WARNING: GENZ_MFA_KEY is not set, but users have two-factor authentication enabled. Their authenticator codes will fail (recovery codes still work). Set GENZ_MFA_KEY to the enrollment key before starting the server.',flush=True);return
- except Exception:pass
 def _migrate_tenants():
  try:
   c=registry_conn()
@@ -390,7 +369,6 @@ def init_tenant_db(path,tid,code):
   with conn() as c:
    c.executescript(PG_DDL)
    c.executescript(ANNOUNCE_DDL)
-   c.executescript(API_DDL)
    c.execute('INSERT INTO tenants(id,name) VALUES(?,?) ON CONFLICT(id) DO NOTHING',(tid,code))
    for kind in ['Computer','Printer','Server','Network','POS','Television','CCTV','Projector','Other']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
    for loc in ['Main office','Store','IT Department']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
@@ -400,65 +378,22 @@ def init_tenant_db(path,tid,code):
  return Path(path)
 def esc(s):return html.escape(str(s or ''),quote=True)
 def options(items,selected=None):return ''.join(f'<option value="{esc(v)}" {"selected" if str(v)==str(selected) else ""}>{esc(label)}</option>' for v,label in items)
-CSS='''<style>body{font-family:system-ui,Arial;background:#f2f5fa;color:#172a4d;margin:0}header{background:#172c4f;color:white;padding:16px 5%;display:flex;justify-content:space-between}main{max-width:1120px;margin:24px auto;padding:0 18px}.card{background:white;border:1px solid #dae2ee;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 2px 8px #1a31500d}a{color:#2c5d96}nav a{color:white;margin-left:18px}input,select,textarea{padding:10px;border:1px solid #aab9ce;border-radius:7px;max-width:100%;box-sizing:border-box}input,textarea{width:100%}label{display:block;margin:12px 0 5px;font-weight:600}button,.btn{background:#2c5d96;color:white;border:0;border-radius:7px;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-block}table{border-collapse:collapse;width:100%;background:white}th,td{padding:11px;text-align:left;border-bottom:1px solid #e2e8f0}th{background:#305a91}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric{font-size:28px;font-weight:750}.widget-link{display:block;text-decoration:none;color:inherit}.widget-link:hover,.widget-link:focus-visible{outline:2px solid #2c5d96;box-shadow:0 5px 15px #1234}.hint{color:#2c5d96;font-size:13px}.muted{color:#52637b}.err{color:#a50020}.pill{background:#2c5596;padding:4px 9px;border-radius:12px}form.inline{display:inline}.small{font-size:13px}.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:16px}.dash-panel{min-height:280px}.dash-panel h3{margin:0 0 12px}.donut{width:180px;height:180px;border-radius:50%;margin:25px auto;display:grid;place-items:center}.donut-hole{background:white;width:110px;height:110px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column}.donut-hole b{font-size:28px}.donut-hole small{font-size:12px}.legends{display:flex;gap:12px;flex-wrap:wrap}.legend{font-size:13px}.bar-row{display:block;text-decoration:none;color:inherit;margin:22px 0}.bar-row span:first-child{display:flex;justify-content:space-between}.bar-track{display:block;background:#e4e8ef;height:12px;border-radius:8px;overflow:hidden;margin-top:6px}.bar-track span{display:block;height:100%;border-radius:8px}.score{font-size:38px;color:#2c5d96;font-weight:750;margin:40px 0 10px}.dash-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}@media print{header,nav,form,button,.dash-actions{display:none!important}main{margin:0;max-width:none}.card{box-shadow:none;border:0}}.dash-actions a{padding:8px 12px;background:#305a91;border-radius:7px;text-decoration:none}/* Genz Universal ITSM | Modern enterprise design system */
-:root{--navy:#0f1d34;--blue:#2c5c96;--cyan:#2c8796;--ink:#172a4d;--muted:#63758b;--border:#2e5b93;--shadow:0 14px 35px #14376217}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{background:radial-gradient(circle at 92% 0%,#2c5c96,transparent 32%),linear-gradient(145deg,#2c5296,#2c5f96 55%,#2c4796);color:var(--ink);min-height:100vh;font-family:system-ui,'Segoe UI',Arial,sans-serif;line-height:1.5}
-header{background:linear-gradient(110deg,#0f1d34,#1a355b 75%,#224974);box-shadow:0 10px 30px #031b3d33;padding:12px clamp(15px,3vw,46px);position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:15px;flex-wrap:wrap}
-header .genz-brand img{max-height:60px;object-fit:contain;filter:drop-shadow(0 5px 12px #0005)}nav{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:1;min-width:0}nav>a,nav>details>summary{color:#2c5e96!important;font-weight:600;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;padding:9px 12px;border-radius:9px;transition:background .18s,transform .18s;margin:0!important;white-space:nowrap}nav>a:hover,nav>a:focus-visible,nav>details>summary:hover,nav>details[open]>summary{background:#ffffff22;transform:translateY(-1px)}nav details{margin:0!important}nav details summary{list-style:none;cursor:pointer}nav details summary:after{content:'⌄';margin-left:7px;color:#2c8296}nav details .asset-submenu{background:#fff!important;color:#172c4f;box-shadow:0 18px 45px #061e4460;border:1px solid #2c5e96;border-radius:14px;min-width:215px;padding:10px!important;top:calc(100% + 6px)!important;max-height:65vh;overflow:auto}nav details .asset-submenu a{color:#1e3c69!important;display:block;border-radius:8px;padding:8px 10px;margin:2px!important;font-weight:600}nav details .asset-submenu a:hover{background:#2c5d96}
-main{max-width:1320px;margin:28px auto 60px;padding:0 clamp(16px,3vw,32px)}main>h1{font-size:clamp(25px,3vw,36px);font-weight:800;letter-spacing:-.035em;margin:8px 0 23px;color:#162b4a}main>h1:after{content:'';display:block;width:58px;height:4px;border-radius:5px;background:linear-gradient(90deg,#2c5b96,#2c8796);margin-top:10px}
-.card{border:1px solid #2f5993;background:linear-gradient(165deg,#fff,#2c5896);border-radius:18px;box-shadow:var(--shadow);padding:clamp(16px,2vw,25px);margin:17px 0;transition:box-shadow .2s,transform .2s}.card:hover{box-shadow:0 19px 40px #0d32611a}.card h2,.card h3{letter-spacing:-.02em;color:#1a355a;margin-top:0}.grid,.dash-grid{gap:18px}.widget-link{border-top:4px solid #2c5f96!important;position:relative;overflow:hidden}.widget-link:hover,.widget-link:focus-visible{transform:translateY(-4px);box-shadow:0 22px 42px #134b8a29;outline:2px solid #2c6396}.metric{font-size:clamp(30px,4vw,43px);letter-spacing:-.045em;color:#2b5993}.muted{color:var(--muted)}.hint{font-weight:700}
-button,.btn{background:linear-gradient(100deg,#2c5996,#2c7a96);border:1px solid #2c7096;color:white;border-radius:10px;padding:11px 17px;font-weight:700;box-shadow:0 5px 12px #1260c929;transition:transform .16s,box-shadow .16s,filter .16s}button:hover,.btn:hover{transform:translateY(-2px);box-shadow:0 9px 19px #1260c93b;filter:brightness(1.05)}button:focus-visible,.btn:focus-visible,a:focus-visible{outline:3px solid #2c7396;outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed;transform:none}
-input,select,textarea{border:1px solid #c8d6e8;background:#2c4796;color:#183251;border-radius:10px;min-height:42px;font-size:14px;transition:border-color .16s,box-shadow .16s}input:focus,select:focus,textarea:focus{outline:none;border-color:#2c6296;box-shadow:0 0 0 4px #2588e51e;background:#fff}label{color:#234263;font-weight:700;font-size:13px;margin:13px 0 6px}input[type=checkbox],input[type=radio]{min-height:auto;accent-color:#2c5c96}form{max-width:100%}textarea{min-height:95px;resize:vertical}
-.card:has(table){overflow-x:auto}table{min-width:580px;border-collapse:separate;border-spacing:0;border:1px solid #2f5793;border-radius:12px;overflow:hidden}th{background:#2c5e96;color:#24446b;font-size:12px;text-transform:uppercase;letter-spacing:.04em}td,th{padding:13px 14px;border-bottom:1px solid #305c91}tr:nth-child(even) td{background:#2c4796}tr:hover td{background:#2c6a96}td a{font-weight:700;text-decoration:none}td a:hover{text-decoration:underline}.pill{border:1px solid #2c5c96;color:#2b5d92;background:#2c5d96;font-weight:700}.err{color:#b4233d;background:#fff1f3;padding:9px 12px;border-radius:8px}.dash-actions{gap:9px}.dash-actions a{background:#fff;border:1px solid #2e5b93;color:#2a5790;font-weight:700;box-shadow:0 3px 9px #1234550c}.dash-panel{min-height:250px}.bar-track{height:13px}.score{font-size:42px;letter-spacing:-.04em}
-main details{border:1px solid #2c5f96;border-radius:10px;padding:11px 14px;margin:9px 0;background:#2c6a96}main details summary{font-weight:700;cursor:pointer}main a:hover{color:#2c7a96}
+CSS='''<style>body{font-family:system-ui,Arial;background:#f2f5fa;color:#172b4d;margin:0}header{background:#142b52;color:white;padding:16px 5%;display:flex;justify-content:space-between}main{max-width:1120px;margin:24px auto;padding:0 18px}.card{background:white;border:1px solid #dae2ee;border-radius:12px;padding:20px;margin:16px 0;box-shadow:0 2px 8px #1a31500d}a{color:#1763bd}nav a{color:white;margin-left:18px}input,select,textarea{padding:10px;border:1px solid #aab9ce;border-radius:7px;max-width:100%;box-sizing:border-box}input,textarea{width:100%}label{display:block;margin:12px 0 5px;font-weight:600}button,.btn{background:#1763bd;color:white;border:0;border-radius:7px;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-block}table{border-collapse:collapse;width:100%;background:white}th,td{padding:11px;text-align:left;border-bottom:1px solid #e2e8f0}th{background:#eaf0f8}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric{font-size:28px;font-weight:750}.widget-link{display:block;text-decoration:none;color:inherit}.widget-link:hover,.widget-link:focus-visible{outline:2px solid #1763bd;box-shadow:0 5px 15px #1234}.hint{color:#1763bd;font-size:13px}.muted{color:#52637b}.err{color:#a50020}.pill{background:#e8f0fc;padding:4px 9px;border-radius:12px}form.inline{display:inline}.small{font-size:13px}.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:16px}.dash-panel{min-height:280px}.dash-panel h3{margin:0 0 12px}.donut{width:180px;height:180px;border-radius:50%;margin:25px auto;display:grid;place-items:center}.donut-hole{background:white;width:110px;height:110px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column}.donut-hole b{font-size:28px}.donut-hole small{font-size:12px}.legends{display:flex;gap:12px;flex-wrap:wrap}.legend{font-size:13px}.bar-row{display:block;text-decoration:none;color:inherit;margin:22px 0}.bar-row span:first-child{display:flex;justify-content:space-between}.bar-track{display:block;background:#e4e8ef;height:12px;border-radius:8px;overflow:hidden;margin-top:6px}.bar-track span{display:block;height:100%;border-radius:8px}.score{font-size:38px;color:#1763bd;font-weight:750;margin:40px 0 10px}.dash-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}@media print{header,nav,form,button,.dash-actions{display:none!important}main{margin:0;max-width:none}.card{box-shadow:none;border:0}}.dash-actions a{padding:8px 12px;background:#eaf0f8;border-radius:7px;text-decoration:none}/* Genz Universal ITSM | Modern enterprise design system */
+:root{--navy:#081b3b;--blue:#1269d3;--cyan:#08b4d2;--ink:#172b4d;--muted:#63758b;--border:#dce7f4;--shadow:0 14px 35px #14376217}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{background:radial-gradient(circle at 92% 0%,#dcecff,transparent 32%),linear-gradient(145deg,#f3f7fe,#edf4fc 55%,#f9fbff);color:var(--ink);min-height:100vh;font-family:system-ui,'Segoe UI',Arial,sans-serif;line-height:1.5}
+header{background:linear-gradient(110deg,#071b3c,#0a326b 75%,#0d4889);box-shadow:0 10px 30px #031b3d33;padding:12px clamp(15px,3vw,46px);position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+header .genz-brand img{max-height:60px;object-fit:contain;filter:drop-shadow(0 5px 12px #0005)}nav{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:1;min-width:0}nav>a,nav>details>summary{color:#e5f1ff!important;font-weight:600;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;padding:9px 12px;border-radius:9px;transition:background .18s,transform .18s;margin:0!important;white-space:nowrap}nav>a:hover,nav>a:focus-visible,nav>details>summary:hover,nav>details[open]>summary{background:#ffffff22;transform:translateY(-1px)}nav details{margin:0!important}nav details summary{list-style:none;cursor:pointer}nav details summary:after{content:'⌄';margin-left:7px;color:#70e4ff}nav details .asset-submenu{background:#fff!important;color:#142b52;box-shadow:0 18px 45px #061e4460;border:1px solid #dce8f6;border-radius:14px;min-width:215px;padding:10px!important;top:calc(100% + 6px)!important;max-height:65vh;overflow:auto}nav details .asset-submenu a{color:#173a70!important;display:block;border-radius:8px;padding:8px 10px;margin:2px!important;font-weight:600}nav details .asset-submenu a:hover{background:#eaf4ff}
+main{max-width:1320px;margin:28px auto 60px;padding:0 clamp(16px,3vw,32px)}main>h1{font-size:clamp(25px,3vw,36px);font-weight:800;letter-spacing:-.035em;margin:8px 0 23px;color:#102a50}main>h1:after{content:'';display:block;width:58px;height:4px;border-radius:5px;background:linear-gradient(90deg,#1168d6,#06b6d4);margin-top:10px}
+.card{border:1px solid #e0e9f5;background:linear-gradient(165deg,#fff,#fcfdff);border-radius:18px;box-shadow:var(--shadow);padding:clamp(16px,2vw,25px);margin:17px 0;transition:box-shadow .2s,transform .2s}.card:hover{box-shadow:0 19px 40px #0d32611a}.card h2,.card h3{letter-spacing:-.02em;color:#123462;margin-top:0}.grid,.dash-grid{gap:18px}.widget-link{border-top:4px solid #2b86e9!important;position:relative;overflow:hidden}.widget-link:hover,.widget-link:focus-visible{transform:translateY(-4px);box-shadow:0 22px 42px #134b8a29;outline:2px solid #a9d5ff}.metric{font-size:clamp(30px,4vw,43px);letter-spacing:-.045em;color:#1256ac}.muted{color:var(--muted)}.hint{font-weight:700}
+button,.btn{background:linear-gradient(100deg,#1260c9,#079bd1);border:1px solid #087bbd;color:white;border-radius:10px;padding:11px 17px;font-weight:700;box-shadow:0 5px 12px #1260c929;transition:transform .16s,box-shadow .16s,filter .16s}button:hover,.btn:hover{transform:translateY(-2px);box-shadow:0 9px 19px #1260c93b;filter:brightness(1.05)}button:focus-visible,.btn:focus-visible,a:focus-visible{outline:3px solid #62c6f8;outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+input,select,textarea{border:1px solid #c8d6e8;background:#f9fbff;color:#173252;border-radius:10px;min-height:42px;font-size:14px;transition:border-color .16s,box-shadow .16s}input:focus,select:focus,textarea:focus{outline:none;border-color:#2985df;box-shadow:0 0 0 4px #2588e51e;background:#fff}label{color:#234263;font-weight:700;font-size:13px;margin:13px 0 6px}input[type=checkbox],input[type=radio]{min-height:auto;accent-color:#176ad0}form{max-width:100%}textarea{min-height:95px;resize:vertical}
+.card:has(table){overflow-x:auto}table{min-width:580px;border-collapse:separate;border-spacing:0;border:1px solid #e3ebf6;border-radius:12px;overflow:hidden}th{background:#edf5ff;color:#24446b;font-size:12px;text-transform:uppercase;letter-spacing:.04em}td,th{padding:13px 14px;border-bottom:1px solid #e7eef7}tr:nth-child(even) td{background:#f9fbff}tr:hover td{background:#edf7ff}td a{font-weight:700;text-decoration:none}td a:hover{text-decoration:underline}.pill{border:1px solid #cde2fb;color:#155ca8;background:#eaf4ff;font-weight:700}.err{color:#b4233d;background:#fff1f3;padding:9px 12px;border-radius:8px}.dash-actions{gap:9px}.dash-actions a{background:#fff;border:1px solid #dce7f4;color:#1655a4;font-weight:700;box-shadow:0 3px 9px #1234550c}.dash-panel{min-height:250px}.bar-track{height:13px}.score{font-size:42px;letter-spacing:-.04em}
+main details{border:1px solid #dbe8f7;border-radius:10px;padding:11px 14px;margin:9px 0;background:#fbfdff}main details summary{font-weight:700;cursor:pointer}main a:hover{color:#008fc4}
 @media(max-width:800px){header{position:relative}nav{width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:6px}nav details .asset-submenu{position:fixed!important;top:auto!important;left:12px!important;right:12px!important;max-height:50vh}main{margin-top:18px}.card{padding:17px}.dash-panel{min-height:unset}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media print{header{display:none!important}body{background:#fff}.card{box-shadow:none!important;break-inside:avoid}main{margin:0;max-width:none}table{min-width:0}}
 
-
-/* GENZ_THEMES: default light modern; [data-theme=green] soft green; [data-theme=dark] soft dark */
-:root{--navy:#0f172a;--blue:#2563eb;--cyan:#0d9488;--ink:#1e293b;--muted:#64748b;--border:#e2e8f0}
-body{background:#f8fafc!important;color:#1e293b}
-header{background:#ffffff!important;color:#0f172a;border-bottom:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.06)}
-header nav>a,header nav>details>summary{color:#334155!important}
-header nav>a:hover,header nav>details>summary:hover{background:#f1f5f9}
-header .genz-brand img{filter:none}
-main>h1{color:#0f172a}
-.card{background:#ffffff;border-color:#e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.06)}
-.card h2,.card h3{color:#0f172a}
-button,.btn{background:#2563eb;border-color:#1d4ed8;box-shadow:none}
-main a{color:#2563eb}
-th{background:#f1f5f9;color:#334155}
-.pill{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
-[data-theme="green"]{--blue:#059669;--cyan:#0d9488;--border:#d7e8dd}
-[data-theme="green"] body{background:#e9f6ef!important}
-[data-theme="green"] header{background:linear-gradient(110deg,#064e3b,#059669)!important;border-bottom:2px solid #064e3b}
-[data-theme="green"] header nav>a,[data-theme="green"] header nav>details>summary{color:#ffffff!important}
-[data-theme="green"] button,.btn{background:#059669!important;border-color:#047857}
-[data-theme="green"] main a{color:#047857}
-[data-theme="green"] th{background:#ecf7f1}
-[data-theme="green"] .pill{background:#e7f6ee;color:#065f46;border-color:#a7d8c2}
-[data-theme="dark"]{--ink:#e2e8f0;--muted:#94a3b8;--border:#334155;--blue:#60a5fa;--cyan:#2dd4bf;--navy:#f1f5f9}
-[data-theme="dark"] body{background:#0f172a!important;color:#e2e8f0}
-[data-theme="dark"] header{background:#0f172a!important;border-bottom:1px solid #1e293b}
-[data-theme="dark"] header nav>a,[data-theme="dark"] header nav>details>summary{color:#cbd5e1!important}
-[data-theme="dark"] .card{background:#1e293b!important;border-color:#334155}
-[data-theme="dark"] .card h2,[data-theme="dark"] .card h3,[data-theme="dark"] main>h1{color:#f1f5f9}
-[data-theme="dark"] table{background:#1e293b}
-[data-theme="dark"] th{background:#0f172a;color:#cbd5e1}
-[data-theme="dark"] td,[data-theme="dark"] th{border-color:#334155}
-[data-theme="dark"] tr:nth-child(even) td{background:#16233a}
-[data-theme="dark"] tr:hover td{background:#24344d}
-[data-theme="dark"] input,select,textarea{background:#0f172a;color:#e2e8f0;border-color:#475569}
-[data-theme="dark"] .muted{color:#94a3b8}
-[data-theme="dark"] .pill{background:#064e3b;color:#a7f3d0;border-color:#065f46}
-[data-theme="dark"] button,.btn{background:#2563eb;border-color:#1d4ed8}
-[data-theme="dark"] main a{color:#93c5fd}
-[data-theme="dark"] .err{color:#fecaca;background:#450a0a}
-header select#genz-theme{background:#ffffff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:4px 6px}
-[data-theme="dark"] header select#genz-theme{background:#1e293b;color:#e2e8f0;border-color:#475569}
-</style>
-'''
+</style>'''
 def donut(title,counts,colors,links):
  total=sum(counts.values());pos=0;stops=[]
  for v,color in zip(counts.values(),colors):
@@ -510,96 +445,6 @@ SIGNUP_INDUSTRIES={
  'Education':['Classroom IT','Student Accounts','Learning Platform','Network Support'],
  'NGO':['Field Connectivity','Device Support','Account Access','Reporting Systems']}
 def signup_enabled():return os.environ.get('GENZ_SIGNUP_ENABLED','1')!='0'
-INDUSTRY_PACKS={
- 'General':{'categories':['General','Hardware','Software','Network','ERP','POS','Access','Security','Offboarding'],'asset_types':['Computer','Printer','Server','Network','POS','Television','CCTV','Projector','Other'],'locations':['Main office','Store','IT Department'],'sla_hours':{'Low':72,'Medium':24,'High':8,'Critical':2},'kb':[('Getting started with Genz ITSM','Create tickets, track assets and use the knowledge base to resolve common issues quickly.'),('Password and account help','Use Forgot password on the sign-in page or ask your administrator to reset your password.')]},
- 'Manufacturing':{'categories':['IT Support','ERP Support','Production IT','Equipment Maintenance','Network Support','Account Access','Security'],'asset_types':['Computer','Printer','Server','Network','PLC Controller','Barcode Scanner','Weighbridge','Other'],'locations':['Factory Floor','Warehouse','Main office','Plant'],'sla_hours':{'Low':120,'Medium':48,'High':12,'Critical':4},'kb':[('Production line IT outage','Stop affected work, notify the shift supervisor, and raise a Production IT ticket with the line and machine numbers.'),('ERP support basics','Check your plant, cost centre and user role before requesting ERP access changes.') ]},
- 'Retail':{'categories':['POS Support','Inventory System','Store Network','Hardware Support','Account Access','Security'],'asset_types':['Computer','Printer','Server','Network','POS Terminal','Barcode Scanner','Cash Drawer','Scale','Other'],'locations':['Store','Warehouse','Head Office'],'sla_hours':{'Low':48,'Medium':16,'High':6,'Critical':2},'kb':[('POS offline at checkout','Restart the POS terminal, check the store network switch, then raise a POS Support ticket with the till number.'),('End-of-day reconciliation','Run the daily sales reconciliation report before contacting support about missing transactions.') ]},
- 'Healthcare':{'categories':['Clinical Systems','Medical Device IT','User Access','Network Support','Patient Systems','Security'],'asset_types':['Computer','Printer','Server','Network','Medical Workstation','Patient Monitor','Medical Scanner','Other'],'locations':['Hospital Ward','Clinic','Laboratory','Main office'],'sla_hours':{'Low':72,'Medium':24,'High':8,'Critical':2},'kb':[('Clinical system incident','Patient safety comes first: use downtime procedures, notify the clinical lead, and raise a Clinical Systems ticket immediately.'),('Medical device support','Do not open medical devices unless authorised. Record the asset tag and raise a Medical Device IT ticket.') ]},
- 'Education':{'categories':['Classroom IT','Student Accounts','Learning Platform','Network Support','Exam Systems','Access'],'asset_types':['Computer','Printer','Server','Network','Student Laptop','Projector','Interactive Display','Other'],'locations':['Classroom','Computer Lab','Library','Main office'],'sla_hours':{'Low':96,'Medium':48,'High':12,'Critical':4},'kb':[('Student account locked','Ask a teacher to verify identity, then raise a Student Accounts ticket with the student name and class.'),('Classroom projector help','Check cables and power first, then note the room number in a Classroom IT ticket.') ]},
- 'NGO':{'categories':['Field Connectivity','Device Support','Account Access','Reporting Systems','Logistics IT','Security'],'asset_types':['Computer','Printer','Server','Network','Laptop','Satellite Link','Solar Kit','Other'],'locations':['Field Office','Warehouse','Main office'],'sla_hours':{'Low':120,'Medium':48,'High':16,'Critical':8},'kb':[('Field connectivity check','Record signal type and strength, restart the router, then raise a Field Connectivity ticket with your location.'),('Reporting deadlines','Submit programme reports by the 25th; contact support early if reporting systems are unreachable.') ]}}
-for _ind,_pack in INDUSTRY_PACKS.items():_pack.setdefault('services',SIGNUP_INDUSTRIES.get(_ind,[]))
-def industry_pack(industry):
- for k,v in INDUSTRY_PACKS.items():
-  if k.lower()==str(industry or '').strip().lower():return v
- return INDUSTRY_PACKS['General']
-def tenant_industry(c,tid):
- try:
-  r=c.execute('SELECT industry FROM organization_settings WHERE tenant_id=?',(tid,)).fetchone();return r['industry'] if r else 'General'
- except Exception:return 'General'
-def pack_categories(industry):
- cats=list(industry_pack(industry)['categories'])
- if 'General' not in cats:cats=['General']+cats
- return cats
-LOCALES={
- 'en':{'welcome_back':'Welcome back','signin_sub':'Sign in to your organization workspace','org_code':'Organization code','username':'Username','password':'Password','signin':'Sign in securely','forgot':'Forgot password?','new_org':'New organization?','signup':'Sign up','welcome':'Welcome'},
- 'fr':{'welcome_back':'Bon retour','signin_sub':"Connectez-vous à votre espace d'organisation",'org_code':"Code de l'organisation",'username':"Nom d'utilisateur",'password':'Mot de passe','signin':'Se connecter en toute sécurité','forgot':'Mot de passe oublié ?','new_org':'Nouvelle organisation ?','signup':"S'inscrire",'welcome':'Bienvenue'},
- 'es':{'welcome_back':'Bienvenido de nuevo','signin_sub':'Inicia sesión en tu espacio de trabajo','org_code':'Código de organización','username':'Usuario','password':'Contraseña','signin':'Iniciar sesión de forma segura','forgot':'¿Olvidaste tu contraseña?','new_org':'¿Nueva organización?','signup':'Registrarse','welcome':'Bienvenido'},
- 'sw':{'welcome_back':'Karibu tena','signin_sub':'Ingia katika eneo lako la kazi la shirika','org_code':'Msimbo wa shirika','username':'Jina la mtumiaji','password':'Nenosiri','signin':'Ingia kwa usalama','forgot':'Umesahau nenosiri?','new_org':'Shirika jipya?','signup':'Jisajili','welcome':'Karibu'},
- 'ar':{'welcome_back':'مرحبا بعودتك','signin_sub':'سجل الدخول إلى مساحة عمل مؤسستك','org_code':'رمز المؤسسة','username':'اسم المستخدم','password':'كلمة المرور','signin':'تسجيل الدخول بأمان','forgot':'هل نسيت كلمة المرور؟','new_org':'مؤسسة جديدة؟','signup':'التسجيل','welcome':'مرحبا'}}
-def locale_strings(lang):return LOCALES.get(str(lang or 'en')[:2].lower(),LOCALES['en'])
-TIMEZONES=['UTC','Africa/Kampala','Africa/Nairobi','Africa/Lagos','Africa/Johannesburg','Europe/London','Europe/Berlin','Asia/Dubai','Asia/Kolkata','Asia/Singapore','America/New_York','America/Chicago','America/Los_Angeles','Australia/Sydney']
-CURRENCIES={'USD':'$','EUR':'€','GBP':'£','UGX':'USh ','KES':'KSh ','NGN':'₦','ZAR':'R ','INR':'₹','AED':'AED '}
-DATE_FORMATS=['YYYY-MM-DD','DD/MM/YYYY','MM/DD/YYYY']
-def org_setting_int(c,tid,key,default):
- try:
-  r=c.execute('SELECT * FROM organization_settings WHERE tenant_id=?',(tid,)).fetchone()
-  if r and r[key] is not None:return int(r[key])
- except Exception:pass
- return default
-def prune_audit(c,tid):
- days=org_setting_int(c,tid,'audit_retention_days',365)
- if not days:return 0
- from datetime import date as _d,timedelta as _td
- cutoff=(_d.today()-_td(days=days)).isoformat()
- n=0
- for tbl in ('audit','audit_details'):
-  try:
-   cur=c.execute(f'DELETE FROM {tbl} WHERE tenant_id=? AND substr(at,1,10)<?',(tid,cutoff));n+=cur.rowcount or 0
-  except Exception:pass
- return n
-def erase_tenant(tid):
- pth=tenant_db_path(tid)
- with registry_conn() as rc:
-  rc.execute('DELETE FROM memberships WHERE tenant_id=?',(tid,));rc.execute('DELETE FROM sessions WHERE tenant_id=?',(tid,));rc.execute('DELETE FROM platform_audit WHERE tenant_id=?',(tid,));rc.execute('DELETE FROM tenant_invitations WHERE tenant_id=?',(tid,))
-  try:rc.execute('DELETE FROM renewal_reminders WHERE tenant_id=?',(tid,))
-  except Exception:pass
-  rc.execute('DELETE FROM tenants WHERE id=?',(tid,))
- if PG_MODE:
-  with _pg_connect('public') as c:c.execute(f'DROP SCHEMA IF EXISTS tenant_{int(tid)} CASCADE')
- elif pth:
-  try:Path(pth).unlink(missing_ok=True)
-  except Exception:
-   try:
-    _c=_connect(pth);_c.execute('PRAGMA foreign_keys=OFF')
-    for _t in [r[0] for r in _c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()]:_c.execute(f'DELETE FROM "{_t}"')
-    _c.commit();_c.close()
-   except Exception:pass
- ROUTES.pop(tid,None)
-def tenant_locale(c,tid):
- loc={'language':'en','timezone':'UTC','currency':'USD','date_format':'YYYY-MM-DD','industry':'General'}
- try:
-  r=c.execute('SELECT * FROM organization_settings WHERE tenant_id=?',(tid,)).fetchone()
-  if r:
-   for k in loc:
-    try:
-     if r[k]:loc[k]=r[k]
-    except Exception:pass
- except Exception:pass
- return loc
-def fmt_money(cents,currency='USD'):
- sym=CURRENCIES.get(currency,currency+' ');sign='-' if int(cents or 0)<0 else '';return f"{sign}{sym}{abs(int(cents or 0))/100:,.2f}"
-def fmt_datetime(iso,locale):
- if not iso:return ''
- try:
-  dt=datetime.fromisoformat(str(iso).replace('Z','+00:00'))
-  if dt.tzinfo is None:dt=dt.replace(tzinfo=timezone.utc)
-  try:
-   from zoneinfo import ZoneInfo;dt=dt.astimezone(ZoneInfo((locale or {}).get('timezone','UTC')))
-  except Exception:pass
-  fmt=(locale or {}).get('date_format','YYYY-MM-DD')
-  datepart=dt.strftime('%Y-%m-%d') if fmt=='YYYY-MM-DD' else dt.strftime('%d/%m/%Y') if fmt=='DD/MM/YYYY' else dt.strftime('%m/%d/%Y')
-  return datepart+' '+dt.strftime('%H:%M')
- except Exception:return str(iso)
 def _signup_error(code,name,email,admin,industry,plan):
  if not code or len(code)>40 or not all(ch.isascii() and (ch.islower() or ch.isdigit() or ch=='-') for ch in code):return 'Organization code must be lowercase letters, digits or hyphens (max 40).'
  if not name or len(name)>120:return 'Organization name is required (max 120).'
@@ -653,14 +498,13 @@ def _provision_signup(code,name,industry,plan,email,admin,status,renewal_date,ma
  with conn() as c:
   c.execute('INSERT INTO organization_settings(tenant_id,display_name,industry,approval_required) VALUES(?,?,?,1)',(tid,name,industry))
   c.execute('INSERT INTO tenant_subscriptions(tenant_id,plan,status,contact_email,created_at,renewal_date) VALUES(?,?,?,?,?,?)',(tid,plan,'active' if status=='active' else 'suspended',email,now(),renewal_date))
-  for kind in industry_pack(industry)['asset_types']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
-  for loc in industry_pack(industry)['locations']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
+  for kind in ['Computer','Printer','Server','Network','POS','Television','CCTV','Projector','Other']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
+  for loc in ['Main office','Store','IT Department']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
   for service in SIGNUP_INDUSTRIES[industry]:c.execute('INSERT INTO service_catalogue(tenant_id,service_name,description) VALUES(?,?,?)',(tid,service,'Industry starter service'))
   if make_admin:
    uid=c.execute('INSERT INTO users(tenant_id,username,role,password,active,recovery_email,email_verified) VALUES(?,?,?,?,0,?,0)',(tid,admin,'admin',hashpw(secrets.token_urlsafe(32)),email)).lastrowid
    token=secrets.token_urlsafe(32);c.execute('INSERT INTO tenant_invitations(tenant_id,user_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)',(tid,uid,hashlib.sha256(token.encode()).hexdigest(),int(time.time())+86400,now()))
    registry_sync_member(tid,admin,uid,'admin',0)
-   for _kt,_kb in industry_pack(industry)['kb']:c.execute('INSERT INTO knowledge_articles(tenant_id,title,body,visibility,status,created_by,created_at) VALUES(?,?,?,?,?,?,?)',(tid,_kt,_kb,'Internal','Published',uid,now()))
  return tid,token
 def _activate_paid_signup(code):
  with registry_conn() as rc:
@@ -683,8 +527,6 @@ def _activate_paid_signup(code):
   c.execute('UPDATE tenant_invitations SET used_at=? WHERE tenant_id=? AND user_id=? AND used_at IS NULL',(int(time.time()),tid,uid))
   c.execute('INSERT INTO tenant_invitations(tenant_id,user_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)',(tid,uid,hashlib.sha256(token.encode()).hexdigest(),int(time.time())+86400,now()))
   registry_sync_member(tid,admin,uid,'admin',0)
- if not c.execute('SELECT 1 FROM knowledge_articles WHERE tenant_id=? LIMIT 1',(tid,)).fetchone():
-  for _kt,_kb in industry_pack(tenant_industry(c,tid))['kb']:c.execute('INSERT INTO knowledge_articles(tenant_id,title,body,visibility,status,created_by,created_at) VALUES(?,?,?,?,?,?,?)',(tid,_kt,_kb,'Internal','Published',uid,now()))
  base=os.environ.get('GENZ_PUBLIC_BASE_URL','').rstrip('/')
  try:send_invite_email(row['contact_email'],base+'/tenant-activate?token='+urllib.parse.quote(token))
  except Exception:
@@ -1023,75 +865,6 @@ def ticket_close_scan(c,tid):
    c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(tid,r['requester_id'],'Ticket #'+str(r['ticket_id'])+' automatically closed 12 hours after resolution',stamp,'/tickets/'+str(r['ticket_id'])))
  return len(rows)
 
-def bulk_history_schema(c):
- c.execute("CREATE TABLE IF NOT EXISTS ticket_bulk_batches(id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER NOT NULL,actor_id INTEGER NOT NULL,action TEXT NOT NULL,parameters_json TEXT NOT NULL,selected_json TEXT NOT NULL,succeeded_json TEXT NOT NULL,skipped_json TEXT NOT NULL,rejected_json TEXT NOT NULL,created_at TEXT NOT NULL)")
- c.execute("CREATE INDEX IF NOT EXISTS idx_ticket_bulk_batches_tenant ON ticket_bulk_batches(tenant_id,id)")
-def sla_pause_schema(c):
- c.execute("CREATE TABLE IF NOT EXISTS sla_pause_intervals(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,ticket_id INTEGER NOT NULL,exception_id INTEGER NOT NULL,started_at TEXT NOT NULL,started_by INTEGER NOT NULL,ended_at TEXT,ended_by INTEGER,reason TEXT NOT NULL)")
- c.execute("CREATE INDEX IF NOT EXISTS idx_sla_pause_tenant_ticket ON sla_pause_intervals(tenant_id,ticket_id,id)")
- c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_sla_pause_one_active ON sla_pause_intervals(tenant_id,ticket_id) WHERE ended_at IS NULL")
-
-def sla_exception_schema(c):
- c.execute("CREATE TABLE IF NOT EXISTS sla_exception_requests(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,ticket_id INTEGER NOT NULL,requested_by INTEGER NOT NULL,reason TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'Pending',requested_at TEXT NOT NULL,decided_by INTEGER,decided_at TEXT,decision_reason TEXT)")
- c.execute("CREATE INDEX IF NOT EXISTS idx_sla_exception_tenant_ticket ON sla_exception_requests(tenant_id,ticket_id,id)")
-
-def ticket_resolution_history_schema(c):
- c.execute("CREATE TABLE IF NOT EXISTS ticket_resolution_history(id INTEGER PRIMARY KEY,tenant_id INTEGER NOT NULL,ticket_id INTEGER NOT NULL,event_type TEXT NOT NULL,event_at TEXT NOT NULL,actor_id INTEGER,reason TEXT,previous_resolved_at TEXT)")
- c.execute("CREATE INDEX IF NOT EXISTS idx_ticket_resolution_history_tenant_ticket ON ticket_resolution_history(tenant_id,ticket_id,id)")
-
-def service_sla_schema(c):
- c.execute("CREATE TABLE IF NOT EXISTS service_sla_targets(tenant_id INTEGER NOT NULL,service_id INTEGER NOT NULL,priority TEXT NOT NULL,target_hours INTEGER NOT NULL,updated_at TEXT NOT NULL,PRIMARY KEY(tenant_id,service_id,priority))")
- c.execute("CREATE TABLE IF NOT EXISTS ticket_sla_snapshots(tenant_id INTEGER NOT NULL,ticket_id INTEGER NOT NULL,service_id INTEGER,target_hours INTEGER NOT NULL,due_at TEXT NOT NULL,policy_source TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(tenant_id,ticket_id))")
-
-def ticket_sla_schema(c):
- c.execute("CREATE TABLE IF NOT EXISTS ticket_sla_policies(tenant_id INTEGER NOT NULL,priority TEXT NOT NULL,warning_hours INTEGER NOT NULL DEFAULT 2,PRIMARY KEY(tenant_id,priority))")
- c.execute("CREATE TABLE IF NOT EXISTS ticket_sla_alerts(tenant_id INTEGER NOT NULL,ticket_id INTEGER NOT NULL,kind TEXT NOT NULL,recipient_id INTEGER NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(tenant_id,ticket_id,kind,recipient_id))")
-def sla_effective_due(c,tenant_id,ticket_id,due_text):
- """Return current effective deadline without rewriting the original SLA snapshot."""
- if not due_text:return None
- due=datetime.fromisoformat(str(due_text).replace('Z','+00:00'))
- if due.tzinfo is None:due=due.replace(tzinfo=timezone.utc)
- sla_pause_schema(c)
- intervals=c.execute('SELECT started_at,ended_at FROM sla_pause_intervals WHERE tenant_id=? AND ticket_id=?',(tenant_id,ticket_id)).fetchall()
- current=datetime.now(timezone.utc)
- for interval in intervals:
-  start=datetime.fromisoformat(interval['started_at'].replace('Z','+00:00'))
-  end=datetime.fromisoformat(interval['ended_at'].replace('Z','+00:00')) if interval['ended_at'] else current
-  if start.tzinfo is None:start=start.replace(tzinfo=timezone.utc)
-  if end.tzinfo is None:end=end.replace(tzinfo=timezone.utc)
-  if end>start:due+=(end-start)
- return due
-
-def ticket_sla_scan(c,tid):
- ticket_sla_schema(c)
- sla_pause_schema(c)
- current=datetime.now(timezone.utc);created=0
- rows=c.execute("SELECT id,title,priority,due_at,assignee_id,requester_id FROM tickets WHERE tenant_id=? AND status NOT IN ('Resolved','Closed') AND due_at IS NOT NULL",(tid,)).fetchall()
- for r in rows:
-  if c.execute('SELECT 1 FROM sla_pause_intervals WHERE tenant_id=? AND ticket_id=? AND ended_at IS NULL',(tid,r['id'])).fetchone():continue
-  try:
-   due=sla_effective_due(c,tid,r['id'],r['due_at'])
-   if due.tzinfo is None:due=due.replace(tzinfo=timezone.utc)
-  except (ValueError,TypeError):continue
-  hours=(due-current).total_seconds()/3600
-  policy=c.execute('SELECT warning_hours FROM ticket_sla_policies WHERE tenant_id=? AND priority=?',(tid,r['priority'])).fetchone()
-  warning=policy['warning_hours'] if policy else 2
-  kind='breached' if hours<0 else 'approaching' if hours<=warning else None
-  if not kind:continue
-  recipients=set()
-  if r['assignee_id']:recipients.add(r['assignee_id'])
-  if kind=='breached' and r['assignee_id']:
-   clearance_schema(c)
-   recipients.update(x['manager_id'] for x in c.execute('SELECT manager_id FROM reporting_clearance WHERE tenant_id=? AND subordinate_id=? AND active=1',(tid,r['assignee_id'])).fetchall())
-  if kind=='breached':
-   recipients.update(x['id'] for x in c.execute("SELECT id FROM users WHERE tenant_id=? AND role='admin' AND active=1",(tid,)).fetchall())
-  for uid in recipients:
-   if not c.execute('SELECT 1 FROM users WHERE tenant_id=? AND id=? AND active=1',(tid,uid)).fetchone():continue
-   added=c.execute('INSERT INTO ticket_sla_alerts(tenant_id,ticket_id,kind,recipient_id,created_at) VALUES(?,?,?,?,?) ON CONFLICT(tenant_id,ticket_id,kind,recipient_id) DO NOTHING',(tid,r['id'],kind,uid,now()))
-   if added.rowcount:
-    c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(tid,uid,'Ticket #'+str(r['id'])+' SLA '+kind+': '+r['title'],now(),'/tickets/'+str(r['id'])))
-    created+=1
- return created
 class H(BaseHTTPRequestHandler):
  def log_message(self,*a):pass
  def send(self,body,status=200,ctype='text/html; charset=utf-8',headers=None):
@@ -1105,16 +878,11 @@ class H(BaseHTTPRequestHandler):
   self.end_headers();self.wfile.write(body.encode() if isinstance(body,str) else body)
  def redirect(self,path,headers=None):self.send('',303,headers=[('Location',path)]+(headers or []))
  def page(self,title,body,u=None):
-  _ck=SimpleCookie()
-  try:_ck.load(self.headers.get('Cookie',''))
-  except Exception:pass
-  _theme=_ck.get('genz-theme').value if _ck.get('genz-theme') else 'default'
-  if _theme not in ('default','green','dark'):_theme='default'
-  nav=(f'<nav><a href="/">Dashboard</a><details><summary>Tickets</summary><div class="asset-submenu"><a href="/tickets">Ticket Register</a><a href="/tickets/bulk">Bulk Ticket Management</a><a href="/tickets/new">New Ticket</a><a href="/approvals">Ticket Approvals</a><a href="/approval-performance">Approval Performance</a><a href="/approval-delegations">Delegations</a><a href="/assignment-groups">Assignment Groups</a><a href="/fulfilment">Fulfilment</a></div></details><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><details><summary>Reports</summary><div class="asset-submenu"><a href="/reports">Organisation Reports</a><a href="/my-reports">My Reports</a><a href="/agent-performance">Agent Performance</a><a href="/ticket-sla">Ticket SLA Monitoring</a></div></details><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/api-tokens">API Tokens</a><a href="/webhooks">Webhooks</a><a href="/mfa/setup">Two-factor (MFA)</a></div></details><details><summary>Self Service</summary><div class="asset-submenu"><a href="/self-service">Self-Service Centre</a><a href="/catalogue">Service Requests</a><a href="/activity">Recent Activity</a><a href="/catalogue">Services</a><a href="/knowledge">Knowledge Base</a><a href="/knowledge/improvements">Knowledge Improvements</a></div></details><a href="/notification-actions">Action Centre</a><a href="/notifications">Notifications</a><a href="/tickets/new">Create New Ticket</a><a href="/global-search">Search</a><label style="color:#fff;font-size:13px">Theme <select id="genz-theme" aria-label="Site theme" style="width:auto;padding:4px 6px"><option value="default">Default</option><option value="green">Green</option><option value="dark">Dark</option></select></label><a href="/logout">Logout</a></nav>' if u else '')
+  nav=(f'<nav><a href="/">Dashboard</a><details><summary>Tickets</summary><div class="asset-submenu"><a href="/tickets">Ticket Register</a><a href="/tickets/bulk">Bulk Ticket Management</a><a href="/tickets/new">New Ticket</a><a href="/approvals">Ticket Approvals</a><a href="/approval-performance">Approval Performance</a><a href="/approval-delegations">Delegations</a><a href="/assignment-groups">Assignment Groups</a><a href="/fulfilment">Fulfilment</a></div></details><details><summary>Asset Registry</summary><div class="asset-submenu"><a href="/assets">Asset Register</a><a href="/asset-approvals">Asset Approvals</a><a href="/change-requests">Asset Changes</a><a href="/inventory-import">Inventory Import</a><a href="/asset-duplicates">Duplicate Review</a><a href="/serial-corrections">Serial Corrections</a></div></details><details><summary>Reports</summary><div class="asset-submenu"><a href="/reports">Organisation Reports</a><a href="/my-reports">My Reports</a><a href="/agent-performance">Agent Performance</a></div></details><details class="settings-menu"><summary>Administration Settings</summary><div class="asset-submenu"><a href="/settings">Organization Settings</a><a href="/users">Users</a><a href="/password-reset-requests">Password Reset Requests</a><a href="/canned">Canned Responses</a><a href="/directory">Directory</a><a href="/audit-logs">Audit Logs</a><a href="/mfa/setup">Two-factor (MFA)</a></div></details><details><summary>Self Service</summary><div class="asset-submenu"><a href="/self-service">Self-Service Centre</a><a href="/catalogue">Service Requests</a><a href="/activity">Recent Activity</a><a href="/catalogue">Services</a><a href="/knowledge">Knowledge Base</a><a href="/knowledge/improvements">Knowledge Improvements</a></div></details><a href="/notifications">Notifications</a><a href="/tickets/new">Create New Ticket</a><a href="/global-search">Search</a><a href="/logout">Logout</a></nav>' if u else '')
   if u:
    with conn() as nc:unread=nc.execute('SELECT count(*) FROM notifications WHERE tenant_id=? AND user_id=? AND read_at IS NULL',(u['tenant_id'],u['id'])).fetchone()[0]
    nav=nav.replace('<a href="/notifications">Notifications</a>',f'<a href="/notifications">🔔 Notifications ({unread})</a>')
-  self.send('<!doctype html><html lang="'+esc(os.environ.get('GENZ_DEFAULT_LANGUAGE','en')[:2].lower())+'"'+(f' data-theme="{_theme}"' if _theme!='default' else '')+'><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' | Genz ITSM</title><link rel="icon" type="image/png" href="/genz-logo.png">'+CSS+'<style>.genz-brand{display:inline-flex;align-items:center;max-width:145px}.genz-brand img{max-width:100%;height:54px;object-fit:contain;transition:transform .2s ease}.genz-brand:hover img,.genz-brand:focus-visible img{transform:scale(1.12)}nav details{display:inline-block;position:relative;margin-left:12px}nav summary{cursor:pointer;color:white}nav details .asset-submenu{position:absolute;top:100%;left:0;background:#142b52;padding:10px;min-width:180px;z-index:5;box-shadow:0 3px 10px #0004}nav details .asset-submenu a{display:block;margin:8px 0;white-space:nowrap}</style><header><a class="genz-brand" href="/" aria-label="Genz ITSM home"><img src="/genz-logo.png" alt="Genz Technology Centre logo"></a>'+nav+'</header><main><h1>'+esc(title)+'</h1>'+body+'<p><button type="button" onclick="if(history.length>1)history.back();else location.assign(\'/\')">Return to previous page</button></p></main><script>var _ts=document.getElementById("genz-theme");if(_ts){_ts.value=document.documentElement.dataset.theme||"default";_ts.addEventListener("change",function(){document.documentElement.dataset.theme=this.value;document.cookie="genz-theme="+this.value+";path=/;max-age=31536000;SameSite=Lax";});}</script></html>')
+  self.send('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' | Genz ITSM</title><link rel="icon" type="image/png" href="/genz-logo.png">'+CSS+'<style>.genz-brand{display:inline-flex;align-items:center;max-width:145px}.genz-brand img{max-width:100%;height:54px;object-fit:contain;transition:transform .2s ease}.genz-brand:hover img,.genz-brand:focus-visible img{transform:scale(1.12)}nav details{display:inline-block;position:relative;margin-left:12px}nav summary{cursor:pointer;color:white}nav details .asset-submenu{position:absolute;top:100%;left:0;background:#142b52;padding:10px;min-width:180px;z-index:5;box-shadow:0 3px 10px #0004}nav details .asset-submenu a{display:block;margin:8px 0;white-space:nowrap}</style><header><a class="genz-brand" href="/" aria-label="Genz ITSM home"><img src="/genz-logo.png" alt="Genz Technology Centre logo"></a>'+nav+'</header><main><h1>'+esc(title)+'</h1>'+body+'<p><button type="button" onclick="if(history.length>1)history.back();else location.assign(\'/\')">Return to previous page</button></p></main></html>')
  def user(self):
   ck=SimpleCookie()
   try:ck.load(self.headers.get('Cookie',''))
@@ -1158,130 +926,12 @@ class H(BaseHTTPRequestHandler):
   if row:return bool(row['allowed'])
   if u['role']=='admin':return True
   return permission in ROLE_DEFAULTS.get(u['role'],set())
- def _api_json(self,obj,status=200):
-  return self.send(json.dumps(obj),status,ctype='application/json')
- def _api_auth(self,write=False):
-  hdr=self.headers.get('Authorization','') or ''
-  if not hdr.startswith('Bearer '):self._api_json({'error':'Missing bearer token'},401);return None
-  digest=hashlib.sha256(hdr[7:].strip().encode()).hexdigest();tid=locate_token_tenant('api_tokens',digest)
-  if not tid:self._api_json({'error':'Invalid token'},401);return None
-  with conn() as c:
-   row=c.execute('SELECT * FROM api_tokens WHERE token_hash=? AND tenant_id=?',(digest,tid)).fetchone()
-   if not row or row['revoked_at']:self._api_json({'error':'Invalid token'},401);return None
-   if write and row['scopes']!='write':self._api_json({'error':'Token scope is read-only'},403);return None
-   usr=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=? AND active=1',(row['user_id'],tid)).fetchone()
-   if not usr:self._api_json({'error':'Token user unavailable'},401);return None
-   c.execute('UPDATE api_tokens SET last_used_at=? WHERE id=?',(now(),row['id']))
-  self._api_token=row;self._api_user=usr;return row
- def _api_get(self,path,q):
-  if path.path=='/api/v1/health':return self._api_json({'ok':True,'service':'genz-itsm','version':'1.6'})
-  if not self._api_auth():return
-  t=self._api_user['tenant_id'];u=self._api_user;parts=[x for x in path.path.split('/') if x]
-  with conn() as c:
-   if path.path=='/api/v1/me':
-    code=''
-    try:code=c.execute('SELECT name FROM tenants WHERE id=?',(t,)).fetchone()[0]
-    except Exception:pass
-    return self._api_json({'user':{'id':u['id'],'username':u['username'],'role':u['role']},'tenant_code':code,'tenant_id':t,'scopes':self._api_token['scopes']})
-   if path.path=='/api/v1':
-    return self._api_json({'endpoints':['GET /api/v1/health','GET /api/v1/me','GET/POST /api/v1/tickets','GET/PATCH /api/v1/tickets/{id}','GET/POST /api/v1/assets','GET /api/v1/assets/{id}']})
-   if len(parts)>=3 and parts[2]=='tickets':
-    if len(parts)==3:
-     status=q.get('status',[''])[0];term=q.get('q',[''])[0][:100]
-     try:limit=max(1,min(200,int(q.get('limit',['50'])[0])))
-     except Exception:limit=50
-     try:offset=max(0,int(q.get('offset',['0'])[0]))
-     except Exception:offset=0
-     sql='SELECT * FROM tickets WHERE tenant_id=?';args=[t]
-     if u['role']=='requester':sql+=' AND requester_id=?';args.append(u['id'])
-     if status=='Open':sql+=" AND status NOT IN ('Resolved','Closed')"
-     elif status in ('New','In Progress','Pending','Resolved','Closed'):sql+=' AND status=?';args.append(status)
-     if term:sql+=' AND (title LIKE ? OR description LIKE ?)';args.extend(['%'+term+'%']*2)
-     total=c.execute('SELECT count(*) FROM ('+sql+')',args).fetchone()[0]
-     rows=c.execute(sql+' ORDER BY id DESC LIMIT ? OFFSET ?',args+[limit,offset]).fetchall()
-     return self._api_json({'data':[dict(r) for r in rows],'total':total,'limit':limit,'offset':offset})
-    if len(parts)==4 and parts[3].isdigit():
-     r=c.execute('SELECT * FROM tickets WHERE id=? AND tenant_id=?',(int(parts[3]),t)).fetchone()
-     if not r or (u['role']=='requester' and r['requester_id']!=u['id']):return self._api_json({'error':'Ticket not found'},404)
-     com=c.execute('SELECT id,author_id,body,internal,created_at FROM comments WHERE ticket_id=? ORDER BY id',(r['id'],)).fetchall()
-     if u['role']=='requester':com=[x for x in com if not x['internal']]
-     return self._api_json({'ticket':dict(r),'comments':[dict(x) for x in com]})
-   if len(parts)>=3 and parts[2]=='assets':
-    if len(parts)==3:
-     try:limit=max(1,min(200,int(q.get('limit',['50'])[0])))
-     except Exception:limit=50
-     try:offset=max(0,int(q.get('offset',['0'])[0]))
-     except Exception:offset=0
-     total=c.execute('SELECT count(*) FROM assets WHERE tenant_id=?',(t,)).fetchone()[0]
-     rows=c.execute('SELECT * FROM assets WHERE tenant_id=? ORDER BY id DESC LIMIT ? OFFSET ?',(t,limit,offset)).fetchall()
-     return self._api_json({'data':[dict(r) for r in rows],'total':total,'limit':limit,'offset':offset})
-    if len(parts)==4 and parts[3].isdigit():
-     r=c.execute('SELECT * FROM assets WHERE id=? AND tenant_id=?',(int(parts[3]),t)).fetchone()
-     if not r:return self._api_json({'error':'Asset not found'},404)
-     return self._api_json({'asset':dict(r)})
-  return self._api_json({'error':'Not found'},404)
- def _api_post(self,path):
-  pp=path.path if hasattr(path,'path') else str(path);parts=[x for x in pp.split('/') if x]
-  n=int(self.headers.get('Content-Length','0'))
-  if n<0 or n>1000000:return self._api_json({'error':'Request too large'},413)
-  raw=self.rfile.read(n) if n else b''
-  if not self._api_auth(write=True):return
-  try:payload=json.loads(raw.decode() or '{}')
-  except Exception:return self._api_json({'error':'Invalid JSON body'},400)
-  if not isinstance(payload,dict):return self._api_json({'error':'JSON object expected'},400)
-  t=self._api_user['tenant_id'];u=self._api_user
-  with conn() as c:
-   if pp=='/api/v1/tickets':
-    title=str(payload.get('title') or '').strip()[:160]
-    if not title:return self._api_json({'error':'Title required'},400)
-    priority=payload.get('priority','Medium');priority=priority if priority in ('Low','Medium','High','Critical') else 'Medium'
-    cat=str(payload.get('category') or 'General');cat=cat if cat in pack_categories(tenant_industry(c,t)) else 'General'
-    asset=payload.get('asset_id') or None
-    if asset and not c.execute("SELECT 1 FROM assets WHERE id=? AND tenant_id=? AND status='Active'",(asset,t)).fetchone():return self._api_json({'error':'Asset not found or not active'},400)
-    target_hours=industry_pack(tenant_industry(c,t))['sla_hours'][priority];due=(datetime.now(timezone.utc)+timedelta(hours=target_hours)).isoformat(timespec='seconds')
-    tid_new=c.execute('INSERT INTO tickets(tenant_id,title,description,category,priority,status,requester_id,asset_id,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(t,title,str(payload.get('description') or '')[:4000],cat,priority,'New',u['id'],asset,now(),now(),due)).lastrowid
-    service_sla_schema(c);c.execute('INSERT INTO ticket_sla_snapshots(tenant_id,ticket_id,service_id,target_hours,due_at,policy_source,created_at) VALUES(?,?,?,?,?,?,?)',(t,tid_new,None,target_hours,due,'default',now()))
-    emit_event(c,t,'ticket.created',{'event':'ticket.created','ticket_id':tid_new,'title':title,'priority':priority,'status':'New','requester_id':u['id']})
-    self.audit_change(c,u,'create_api','ticket',tid_new,{},{'title':title,'priority':priority,'category':cat})
-    return self._api_json({'ticket':dict(c.execute('SELECT * FROM tickets WHERE id=?',(tid_new,)).fetchone())},201)
-   if len(parts)==4 and parts[2]=='tickets' and parts[3].isdigit() and self.command=='PATCH':
-    if u['role']=='requester':return self._api_json({'error':'Requester tokens cannot update tickets'},403)
-    r=c.execute('SELECT * FROM tickets WHERE id=? AND tenant_id=?',(int(parts[3]),t)).fetchone()
-    if not r:return self._api_json({'error':'Ticket not found'},404)
-    status=payload.get('status',r['status'])
-    if status not in ('New','In Progress','Pending','Resolved','Closed'):return self._api_json({'error':'Invalid status'},400)
-    assignee=payload.get('assignee_id',r['assignee_id'])
-    if assignee and not c.execute("SELECT 1 FROM users WHERE id=? AND tenant_id=? AND role IN ('admin','agent') AND active=1",(assignee,t)).fetchone():return self._api_json({'error':'Invalid assignee'},400)
-    c.execute('UPDATE tickets SET status=?,assignee_id=?,updated_at=? WHERE id=? AND tenant_id=?',(status,assignee,now(),r['id'],t));queue_email(c,t,assignee or r['assignee_id'],'Genz ITSM: Ticket #'+str(r['id'])+' is '+status,'Ticket #'+str(r['id'])+' status changed to '+status+'. Sign in to Genz ITSM to view it.')
-    emit_event(c,t,'ticket.updated',{'event':'ticket.updated','ticket_id':r['id'],'status':status,'assignee_id':assignee})
-    self.audit_change(c,u,'update_api','ticket',r['id'],{'status':r['status']},{'status':status,'assignee_id':assignee})
-    return self._api_json({'ticket':dict(c.execute('SELECT * FROM tickets WHERE id=?',(r['id'],)).fetchone())})
-   if pp=='/api/v1/assets':
-    tag=str(payload.get('tag') or '').strip()[:40];name=str(payload.get('name') or '').strip()[:160];kind=str(payload.get('kind') or '');location=str(payload.get('location') or '');serial=str(payload.get('serial_number') or '').strip()[:100];condition=str(payload.get('condition') or 'Good')
-    if not tag or not name:return self._api_json({'error':'Tag and name required'},400)
-    if condition not in ('New','Good','Fair','Poor'):return self._api_json({'error':'Invalid condition'},400)
-    if not c.execute('SELECT 1 FROM asset_types WHERE tenant_id=? AND name=?',(t,kind)).fetchone():return self._api_json({'error':'Invalid asset type'},400)
-    if not c.execute('SELECT 1 FROM asset_locations WHERE tenant_id=? AND name=?',(t,location)).fetchone():return self._api_json({'error':'Invalid location'},400)
-    _lm=plan_limit_message(c,t,'assets')
-    if _lm:return self._api_json({'error':_lm},403)
-    if serial and c.execute("SELECT 1 FROM assets WHERE tenant_id=? AND lower(trim(serial_number))=lower(?)",(t,serial)).fetchone():return self._api_json({'error':'Serial number already registered'},409)
-    setting=c.execute('SELECT approval_required FROM organization_settings WHERE tenant_id=?',(t,)).fetchone();pending=bool(setting and setting['approval_required'])
-    try:aid=c.execute('INSERT INTO assets(tenant_id,tag,name,kind,location,status,created_by,condition,serial_number) VALUES(?,?,?,?,?,?,?,?,?)',(t,tag,name,kind,location,'Pending Approval' if pending else 'Available',u['id'],condition,serial)).lastrowid
-    except DB_ERRORS:return self._api_json({'error':'Asset tag already exists'},409)
-    if pending:c.execute('INSERT INTO asset_approvals(tenant_id,asset_id,requested_by,created_at) VALUES(?,?,?,?)',(t,aid,u['id'],now()))
-    emit_event(c,t,'asset.created',{'event':'asset.created','asset_id':aid,'tag':tag,'status':'Pending Approval' if pending else 'Available'})
-    self.audit_change(c,u,'create_api','asset',aid,{},{'tag':tag,'name':name})
-    return self._api_json({'asset':dict(c.execute('SELECT * FROM assets WHERE id=?',(aid,)).fetchone())},201)
-  return self._api_json({'error':'Not found'},404)
- def do_PATCH(self):
-  return self._api_post(urllib.parse.urlparse(self.path))
  def do_GET(self):
   clear_tenant_context()
   path=urllib.parse.urlparse(self.path);q=urllib.parse.parse_qs(path.query);u=self.user()
   if path.path=='/genz-logo.png':
    return self.send(Path(__file__).with_name('genz_logo.png').read_bytes(),ctype='image/png')
   if path.path=='/healthz':return self.send('ok',200,ctype='text/plain')
-  if path.path.startswith('/api/v1/'):return self._api_get(path,q)
   if path.path=='/tenant-activate':
    token=q.get('token',[''])[0]
    digest=hashlib.sha256(token.encode()).hexdigest()
@@ -1314,24 +964,23 @@ class H(BaseHTTPRequestHandler):
    ck=SimpleCookie();ck.load(self.headers.get('Cookie',''));s=ck.get('sid');delete_session(s.value) if s else None;return self.redirect('/login',[('Set-Cookie','sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0')])
   if not u:
    login_css="""<style>
-   body{background:radial-gradient(circle at 10% 10%,#284f89 0%,transparent 38%),linear-gradient(135deg,#0b1428,#183054 55%,#0c162a);min-height:100vh}
+   body{background:radial-gradient(circle at 10% 10%,#184c99 0%,transparent 38%),linear-gradient(135deg,#07132c,#0a2d62 55%,#07152f);min-height:100vh}
    header{display:none}main{max-width:1050px;margin:0 auto;padding:clamp(24px,5vw,70px) 20px}main>h1{display:none}
    .genz-login-shell{display:grid;grid-template-columns:1.1fr 0.9fr;min-height:560px;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 28px 80px #0006}
-   .genz-login-hero{background:linear-gradient(145deg,#172c4e,#0c172a);color:white;padding:48px;display:flex;flex-direction:column;justify-content:center;position:relative}
+   .genz-login-hero{background:linear-gradient(145deg,#09295c,#07162f);color:white;padding:48px;display:flex;flex-direction:column;justify-content:center;position:relative}
    .genz-login-hero:after{content:'';position:absolute;right:-70px;bottom:-100px;width:280px;height:280px;border-radius:50%;background:#00d5ff1a;pointer-events:none}
    .genz-login-logo{display:block;width:min(100%,370px);height:auto;transition:transform .25s ease;filter:drop-shadow(0 10px 22px #0007)}
    .genz-login-logo:hover{transform:scale(1.05)}.genz-login-hero h2{font-size:clamp(26px,3vw,38px);line-height:1.18;margin:26px 0 12px;color:#fff}
-   .genz-login-hero p{color:#2c5d96;line-height:1.7}.genz-login-panel{padding:clamp(28px,4vw,60px);display:flex;flex-direction:column;justify-content:center}
+   .genz-login-hero p{color:#d2e7ff;line-height:1.7}.genz-login-panel{padding:clamp(28px,4vw,60px);display:flex;flex-direction:column;justify-content:center}
    .genz-login-panel h2{font-size:30px;margin:0 0 6px}.genz-login-panel p{color:#52637b;margin:0 0 22px}
-   .genz-login-panel input,.genz-login-panel select{width:100%;height:46px;background:#2c5396}
-   .genz-login-panel input:focus,.genz-login-panel select:focus{outline:2px solid #2c6396;outline-offset:2px}
-   .genz-login-panel button{width:100%;padding:14px;margin-top:16px;background:linear-gradient(90deg,#2c5996,#2c7996);font-weight:700;font-size:16px}
+   .genz-login-panel input,.genz-login-panel select{width:100%;height:46px;background:#f8fbff}
+   .genz-login-panel input:focus,.genz-login-panel select:focus{outline:2px solid #1577d4;outline-offset:2px}
+   .genz-login-panel button{width:100%;padding:14px;margin-top:16px;background:linear-gradient(90deg,#1162cf,#009cd8);font-weight:700;font-size:16px}
    .genz-login-panel .login-note{font-size:12px;text-align:center;margin-top:18px}
    @media(max-width:720px){.genz-login-shell{grid-template-columns:1fr}.genz-login-hero{padding:26px}.genz-login-logo{width:220px}.genz-login-hero h2{font-size:25px;margin:10px 0 5px}.genz-login-panel{padding:30px}}
    @media(prefers-reduced-motion:reduce){.genz-login-logo{transition:none}}
    </style>"""
-   _ls=locale_strings(q.get('lang',[''])[0] or os.environ.get('GENZ_DEFAULT_LANGUAGE','en'))
-   body=login_css+'<div class="genz-login-shell"><section class="genz-login-hero"><a href="/" aria-label="Genz ITSM home"><img class="genz-login-logo" src="/genz-logo.png" alt="Genz Technology Centre logo"></a><h2>Smarter IT service management.</h2><p>Manage service requests, assets, approvals and knowledge securely in one place.</p></section><section class="genz-login-panel"><h2>'+esc(_ls['welcome_back'])+'</h2><p>'+esc(_ls['signin_sub'])+'</p><form method="post" action="/login"><label for="login-tenant">'+esc(_ls['org_code'])+'</label><input id="login-tenant" name="tenant" required maxlength="40" placeholder="e.g. acme-ltd" autocomplete="organization"><label for="login-user">'+esc(_ls['username'])+'</label><input id="login-user" name="username" autocomplete="username" required maxlength="50"><label for="login-password">'+esc(_ls['password'])+'</label><input id="login-password" type="password" name="password" autocomplete="current-password" required><button type="submit">'+esc(_ls['signin'])+'</button></form><p style="text-align:right;margin-top:14px"><a href="/forgot-password">'+esc(_ls['forgot'])+'</a></p><p style="text-align:center;margin-top:10px">'+esc(_ls['new_org'])+' <a href="/signup">'+esc(_ls['signup'])+'</a></p><p class="login-note">Authorized users only · Genz Universal ITSM</p></section></div>'
+   body=login_css+'<div class="genz-login-shell"><section class="genz-login-hero"><a href="/" aria-label="Genz ITSM home"><img class="genz-login-logo" src="/genz-logo.png" alt="Genz Technology Centre logo"></a><h2>Smarter IT service management.</h2><p>Manage service requests, assets, approvals and knowledge securely in one place.</p></section><section class="genz-login-panel"><h2>Welcome back</h2><p>Sign in to your organization workspace.</p><form method="post" action="/login"><label for="login-tenant">Organization code</label><input id="login-tenant" name="tenant" required maxlength="40" placeholder="e.g. acme-ltd" autocomplete="organization"><label for="login-user">Username</label><input id="login-user" name="username" autocomplete="username" required maxlength="50"><label for="login-password">Password</label><input id="login-password" type="password" name="password" autocomplete="current-password" required><button type="submit">Sign in securely</button></form><p style="text-align:right;margin-top:14px"><a href="/forgot-password">Forgot password?</a></p><p style="text-align:center;margin-top:10px">New organization? <a href="/signup">Sign up</a></p><p class="login-note">Authorized users only · Genz Universal ITSM</p></section></div>'
    return self.page('Sign in',body)
   t=u['tenant_id'];role=u['role']
   with conn() as c:
@@ -1350,7 +999,7 @@ class H(BaseHTTPRequestHandler):
      waiting=c.execute("SELECT count(*) FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? AND k.requester_id=? AND a.state='Pending'",(t,u['id'])).fetchone()[0]
      unread=c.execute('SELECT count(*) FROM notifications WHERE tenant_id=? AND user_id=? AND read_at IS NULL',(t,u['id'])).fetchone()[0]
      tiles=[('My requests',mine['total'] or 0,'/tickets'),('Awaiting approval',waiting,'/tickets?status=Pending'),('Resolved requests',mine['resolved'] or 0,'/tickets?status=Resolved'),('My unread notifications',unread,'/notifications?view=unread')]
-     content='<div class="card"><h2>'+esc(locale_strings(tenant_locale(c,t)['language'])['welcome'])+', '+esc(u['username'])+'</h2><p>Organisation: '+esc(org_name)+'</p></div>'+banner_html+quick_widgets+'<div class="grid">'+''.join('<a class="card widget-link" href="'+link+'"><h3>'+esc(label)+'</h3><div class="metric">'+str(count)+'</div></a>' for label,count,link in tiles)+'</div><div class="card"><a class="btn" href="/catalogue">Request a service</a> <a class="btn" href="/tickets/new">Create new ticket</a> <a class="btn" href="/global-search">Search</a> <a class="btn" href="/activity">Recent Activity</a> <a class="btn" href="/my-reports">My Reports</a> <a href="/tickets">My tickets</a></div>'
+     content='<div class="card"><h2>Welcome, '+esc(u['username'])+'</h2><p>Organisation: '+esc(org_name)+'</p></div>'+banner_html+quick_widgets+'<div class="grid">'+''.join('<a class="card widget-link" href="'+link+'"><h3>'+esc(label)+'</h3><div class="metric">'+str(count)+'</div></a>' for label,count,link in tiles)+'</div><div class="card"><a class="btn" href="/catalogue">Request a service</a> <a class="btn" href="/tickets/new">Create new ticket</a> <a class="btn" href="/global-search">Search</a> <a class="btn" href="/activity">Recent Activity</a> <a class="btn" href="/my-reports">My Reports</a> <a href="/tickets">My tickets</a></div>'
      return self.page('My service dashboard',content,u)
     return self.page('Service dashboard',f'<p>Signed in as <b>{esc(u["username"])}</b> ({esc(role)}) · {esc(org_name)}</p>{banner_html}{quick_widgets}<div class="dash-actions"><a href="/global-search">⌕ Search</a><a href="/tickets/new">＋ Create</a><a href="/activity">Recent Activity</a><a href="/my-reports">My Reports</a><a href="/catalogue">Service Requests</a><a href="/announcements">Announcements</a><span class="muted">Visible to: '+('Only me' if role=='requester' else 'My organization')+'</span></div><div class="grid">'+''.join(f'<a class="card widget-link" href="{link}"><div class="muted">{esc(k)}</div><div class="metric">{v}</div><div class="hint">View details →</div></a>' for k,v,link in [('Total tickets',sum(counts.values()),'/tickets'),('Open',sum(v for k,v in counts.items() if k not in ['Closed','Resolved']),'/tickets?status=Open'),('Resolved',counts.get('Resolved',0),'/tickets?status=Resolved'),('Assets',assets,'/assets')])+'</div>'+dashboard_extra(c,u)+'<div class="card"><h2>Quick actions</h2><a class="btn" href="/tickets/new">Create ticket</a> <a class="btn" href="/tickets">View tickets</a> <a class="btn" href="/global-search">Search</a> <a class="btn" href="/my-reports">My Reports</a> <a class="btn" href="/catalogue">Service Request</a></div>',u)
    if path.path in ('/my-reports','/my-reports/export'):
@@ -1420,7 +1069,7 @@ class H(BaseHTTPRequestHandler):
     body='<div class="card"><h2>Organisation announcements</h2></div>'
     for a in rows:
      expired=a['expires_at']<=now()
-     body+='<div class="card"><h3>'+esc(a['title'])+'</h3><p>'+esc(a['body'])+'</p><p class="muted">Valid until '+esc(fmt_datetime(a['expires_at'],tenant_locale(c,t)))+' · '+('Expired' if expired else 'Inactive' if not a['active'] else 'Active')+'</p>'
+     body+='<div class="card"><h3>'+esc(a['title'])+'</h3><p>'+esc(a['body'])+'</p><p class="muted">Valid until '+esc(a['expires_at'])+' UTC · '+('Expired' if expired else 'Inactive' if not a['active'] else 'Active')+'</p>'
      if a['id'] not in read_ids:body+='<form method="post" action="/announcements/read">'+self.token()+'<input type="hidden" name="id" value="'+str(a['id'])+'"><button>Mark read</button></form>'
      if manage:
       body+='<form method="post" action="/announcements/update">'+self.token()+'<input type="hidden" name="id" value="'+str(a['id'])+'"><label>Title</label><input name="title" maxlength="160" required value="'+esc(a['title'])+'"><label>Message</label><textarea name="body" maxlength="4000" required>'+esc(a['body'])+'</textarea><label>Valid from (UTC)</label><input type="date" name="starts" value="'+esc(a['starts_at'][:10])+'" required><label>Valid through (UTC)</label><input type="date" name="expires" value="'+esc(a['expires_at'][:10])+'" required><label>Status</label><select name="active">'+options([('1','Active / Reactivate'),('0','Inactive')],a['active'])+'</select><button>Save announcement</button></form>'
@@ -1451,38 +1100,10 @@ class H(BaseHTTPRequestHandler):
      body+='<p>'+esc(r['username'])+' | '+esc(r['requested_at'])+' | '+esc(r['state'])+' <a href="/users/'+str(r['user_id'])+'">Manage user</a></p>'
      if r['state']=='Pending':body+='<form method="post" action="/password-reset-requests/close">'+self.token()+'<input type="hidden" name="id" value="'+str(r['id'])+'"><button>Mark handled</button></form>'
     return self.page('Password Reset Requests',body+'</div>',u)
-   if path.path=='/settings/export':
-     if role!='admin':return self.denied('Data export')
-     import zipfile as _zf
-     _buf=io.BytesIO();_z=_zf.ZipFile(_buf,'w',_zf.ZIP_DEFLATED)
-     _specs=[('users','SELECT id,username,role,active,recovery_email FROM users WHERE tenant_id=? ORDER BY id'),('tickets','SELECT * FROM tickets WHERE tenant_id=? ORDER BY id'),('comments','SELECT c.* FROM comments c JOIN tickets t ON t.id=c.ticket_id WHERE t.tenant_id=? ORDER BY c.id'),('assets','SELECT * FROM assets WHERE tenant_id=? ORDER BY id'),('audit','SELECT * FROM audit WHERE tenant_id=? ORDER BY id'),('audit_details','SELECT * FROM audit_details WHERE tenant_id=? ORDER BY id'),('announcements','SELECT * FROM announcements WHERE tenant_id=? ORDER BY id'),('knowledge_articles','SELECT * FROM knowledge_articles WHERE tenant_id=? ORDER BY id'),('service_catalogue','SELECT * FROM service_catalogue WHERE tenant_id=? ORDER BY id'),('departments','SELECT * FROM departments WHERE tenant_id=? ORDER BY id'),('employees','SELECT * FROM employees WHERE tenant_id=? ORDER BY id'),('notifications','SELECT * FROM notifications WHERE tenant_id=? ORDER BY id')]
-     for _tn,_sql in _specs:
-      try:_rows=c.execute(_sql,(t,)).fetchall()
-      except Exception:continue
-      _out=io.StringIO();_w=csv.writer(_out)
-      if _rows:_w.writerow(_rows[0].keys())
-      for _r in _rows:_w.writerow(list(_r))
-      _z.writestr(_tn+'.csv',_out.getvalue())
-     _z.close();self.audit(c,u,'export','tenant_data',t);return self.send(_buf.getvalue(),200,ctype='application/zip',headers=[('Content-Disposition','attachment; filename="genz-export.zip"')])
-   if path.path in ('/api-tokens','/webhooks'):
-     if role!='admin':return self.denied('API administration')
-     if path.path=='/api-tokens':
-      toks=c.execute('SELECT k.*,u.username FROM api_tokens k JOIN users u ON u.id=k.user_id WHERE k.tenant_id=? ORDER BY k.id DESC',(t,)).fetchall()
-      body='<div class="card"><h2>API tokens</h2><p>Create a token for integrations (ERP, monitoring, scripts). It is shown once — store it securely.</p><table><tr><th>Name</th><th>User</th><th>Scope</th><th>Created</th><th>Last used</th><th></th></tr>'
-      for k in toks:body+='<tr><td>'+esc(k['name'])+'</td><td>'+esc(k['username'])+'</td><td>'+esc(k['scopes'])+'</td><td>'+esc(k['created_at'])+'</td><td>'+esc(k['last_used_at'] or '-')+'</td><td>'+('Revoked '+esc(k['revoked_at']) if k['revoked_at'] else '<form method="post" action="/api-tokens/revoke">'+self.token()+f'<input type="hidden" name="id" value="{k["id"]}"><button>Revoke</button></form>')+'</td></tr>'
-      body+='</table><form method="post" action="/api-tokens/create">'+self.token()+'<label>Name</label><input name="name" required maxlength="80"><label>Scope</label><select name="scopes">'+options([('read','Read only'),('write','Read and write')])+'</select><p><button>Create token</button></p></form></div>'
-      body+='<div class="card"><h2>API quick reference</h2><p><code>GET /api/v1/tickets</code> · <code>POST /api/v1/tickets</code> · <code>PATCH /api/v1/tickets/{id}</code> · <code>GET/POST /api/v1/assets</code> · <code>GET /api/v1/me</code> — header: <code>Authorization: Bearer TOKEN</code></p></div>'
-      return self.page('API Tokens',body,u)
-     hooks=c.execute('SELECT * FROM webhooks WHERE tenant_id=? ORDER BY id DESC',(t,)).fetchall()
-     body='<div class="card"><h2>Webhooks</h2><p>Events are POSTed as JSON with header <code>X-Genz-Signature: sha256=HMAC(secret, body)</code>.</p><table><tr><th>URL</th><th>Events</th><th>Active</th><th></th></tr>'
-     for h in hooks:body+='<tr><td>'+esc(h['url'])+'</td><td>'+esc(', '.join(json.loads(h['events'] or '[]')))+'</td><td>'+('Yes' if h['active'] else 'No')+'</td><td><form method="post" action="/webhooks/delete">'+self.token()+f'<input type="hidden" name="id" value="{h["id"]}"><button>Delete</button></form></td></tr>'
-     body+='</table><form method="post" action="/webhooks/create">'+self.token()+'<label>Endpoint URL (https)</label><input name="url" required maxlength="500" placeholder="https://erp.example.com/hooks/genz"><label>Events</label>'+''.join('<label><input type="checkbox" style="width:auto" name="event" value="'+e+'" checked> '+e+'</label>' for e in ['ticket.created','ticket.updated','comment.added','asset.created'])+'<p><button>Create webhook</button></p></form></div>'
-     return self.page('Webhooks',body,u)
    if path.path=='/settings':
     if role!='admin':return self.denied('this function')
     r=c.execute('SELECT * FROM organization_settings WHERE tenant_id=?',(t,)).fetchone()
-    _loc=tenant_locale(c,t);_pack=industry_pack(r['industry'])
-    body='<div class="card"><form method="post" action="/settings">'+self.token()+'<label>Organization name</label><input name="display_name" required maxlength="160" value="'+esc(r['display_name'])+'"><label>Industry</label><input name="industry" maxlength="80" value="'+esc(r['industry'])+'"><label>Asset approval policy</label><select name="approval_required">'+options([('1','Approval required'),('0','Direct registration allowed')],r['approval_required'])+'</select><label>Language</label><select name="language">'+options([('en','English'),('fr','Français'),('es','Español'),('sw','Kiswahili'),('ar','العربية')],_loc['language'])+'</select><label>Timezone</label><select name="timezone">'+options([(x,x) for x in TIMEZONES],_loc['timezone'])+'</select><label>Currency</label><select name="currency">'+options([(x,x) for x in CURRENCIES],_loc['currency'])+'</select><label>Date format</label><select name="date_format">'+options([(x,x) for x in DATE_FORMATS],_loc['date_format'])+'</select><label>Session length (hours)</label><select name="session_hours">'+options([('4','4'),('8','8'),('12','12'),('24','24')],org_setting_int(c,t,'session_hours',8))+'</select><label>Minimum password length</label><select name="password_min_length">'+options([('8','8'),('10','10'),('12','12'),('14','14')],org_setting_int(c,t,'password_min_length',12))+'</select><label>Audit retention</label><select name="audit_retention_days">'+options([('90','90 days'),('365','1 year'),('1095','3 years'),('0','Never delete')],org_setting_int(c,t,'audit_retention_days',365))+'</select><p><button>Save settings</button></p></form><p class="muted small">Industry pack — Categories: '+esc(', '.join(_pack['categories']))+' · SLA hours: '+esc(', '.join(k+' '+str(v)+'h' for k,v in _pack['sla_hours'].items()))+'</p></div><div class="card"><h2>Data controls</h2><p><a class="btn" href="/settings/export">Download tenant data export (ZIP)</a></p><p class="err">Permanently erase this organization and all its data. This cannot be undone.</p><form method="post" action="/settings/erase-tenant">'+self.token()+'<label>Type the organization code to confirm</label><input name="confirm_code" required><label>Your password</label><input type="password" name="password" required><p><button>Erase organization</button></p></form></div>'
+    body='<div class="card"><form method="post" action="/settings">'+self.token()+'<label>Organization name</label><input name="display_name" required maxlength="160" value="'+esc(r['display_name'])+'"><label>Industry</label><input name="industry" maxlength="80" value="'+esc(r['industry'])+'"><label>Asset approval policy</label><select name="approval_required">'+options([('1','Approval required'),('0','Direct registration allowed')],r['approval_required'])+'</select><p><button>Save settings</button></p></form></div>'
     kinds=c.execute('SELECT name FROM asset_types WHERE tenant_id=? ORDER BY name',(t,)).fetchall();locs=c.execute('SELECT name FROM asset_locations WHERE tenant_id=? ORDER BY name',(t,)).fetchall()
     body+='<div class="grid"><div class="card"><h2>Asset Types</h2><p>'+', '.join(esc(x['name']) for x in kinds)+'</p><form method="post" action="/settings/type">'+self.token()+'<label>New asset type</label><input name="name" required maxlength="80"><p><button>Add type</button></p></form></div><div class="card"><h2>Locations</h2><p>'+', '.join(esc(x['name']) for x in locs)+'</p><form method="post" action="/settings/location">'+self.token()+'<label>New location</label><input name="name" required maxlength="100"><p><button>Add location</button></p></form></div></div>'
     return self.page('Organization Settings',body,u)
@@ -1525,7 +1146,7 @@ class H(BaseHTTPRequestHandler):
     if role!='admin':return self.denied('User Administration')
     uid=int(path.path.split('/')[-1]);target=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=?',(uid,t)).fetchone()
     if not target:return self.send('Not found',404)
-    body='<div class="card"><form method="post" action="/users/update">'+self.token()+f'<input type="hidden" name="id" value="{uid}"><label>Username</label><input name="username" value="'+esc(target['username'])+'" required><label>Role</label><select name="role">'+options([(x,x.replace('_',' ').title()) for x in USER_ROLES],target['role'])+'</select><label>Account status</label><select name="active">'+options([('1','Active'),('0','Disabled')],target['active'])+'</select><label>Recovery email (verified by administrator)</label><input type="email" name="recovery_email" value="'+esc(target['recovery_email'])+'" maxlength="254"><label><input type="checkbox" name="email_verified" value="1" style="width:auto" '+('checked' if target['email_verified'] else '')+'> Email address verified</label><label>New password (leave blank to retain)</label><input type="password" name="password"><p><button>Save user</button></p></form><form method="post" action="/users/erase" style="margin-top:12px">'+self.token()+f'<input type="hidden" name="id" value="{uid}"><label>Type the username to erase this user (anonymises and disables the account)</label><input name="confirm_username" required><p><button>Erase user data</button></p></form></div><p><a href="/permissions?user='+str(uid)+'">Configure permissions</a></p>'
+    body='<div class="card"><form method="post" action="/users/update">'+self.token()+f'<input type="hidden" name="id" value="{uid}"><label>Username</label><input name="username" value="'+esc(target['username'])+'" required><label>Role</label><select name="role">'+options([(x,x.replace('_',' ').title()) for x in USER_ROLES],target['role'])+'</select><label>Account status</label><select name="active">'+options([('1','Active'),('0','Disabled')],target['active'])+'</select><label>Recovery email (verified by administrator)</label><input type="email" name="recovery_email" value="'+esc(target['recovery_email'])+'" maxlength="254"><label><input type="checkbox" name="email_verified" value="1" style="width:auto" '+('checked' if target['email_verified'] else '')+'> Email address verified</label><label>New password (leave blank to retain)</label><input type="password" name="password"><p><button>Save user</button></p></form></div><p><a href="/permissions?user='+str(uid)+'">Configure permissions</a></p>'
     return self.page('Edit User',body,u)
    # GENZ_V117_SERVICE_DETAIL
    if path.path=='/assignment-groups':
@@ -1620,182 +1241,6 @@ class H(BaseHTTPRequestHandler):
     body='<div class="card"><table><tr><th>Service</th><th>Description</th></tr>'+''.join(f'<tr><td><a href="/catalogue/service/{x["id"]}">{esc(x["service_name"])}</a></td><td>{esc(x["description"])}</td></tr>' for x in rows)+'</table></div>'
     if role=='admin':body+='<div class="card"><form method="post" action="/catalogue">'+self.token()+'<label>Service name</label><input name="service_name" required><label>Description</label><textarea name="description"></textarea><p><button>Add service</button></p></form></div>'
     return self.page('Service Catalogue',body,u)
-   if path.path=='/workflow-records':
-    # Phase 10.24: read-only tenant-scoped workflow records, not notification counts.
-    kind=q.get('type',['approvals'])[0]
-    state=q.get('state',['pending'])[0]
-    if kind not in ('approvals','fulfilment'):kind='approvals'
-    if state not in ('pending','completed','all'):state='pending'
-    done_states=('approved','rejected') if kind=='approvals' else ('completed',)
-    rows=[]
-    if kind=='approvals':
-     if u['role']=='requester':
-      rows=c.execute('SELECT a.id,a.state,a.ticket_id,k.title FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? AND k.requester_id=? ORDER BY a.id DESC LIMIT 200',(t,u['id'])).fetchall()
-     elif self.can(c,u,'approvals.view'):
-      rows=c.execute('SELECT a.id,a.state,a.ticket_id,k.title FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? ORDER BY a.id DESC LIMIT 200',(t,)).fetchall()
-    else:
-     # The fulfilment schema is additive and may be absent in older databases.
-     tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()} if not PG_MODE else set()
-     if 'fulfilment_tasks' in tables:
-      if u['role']=='admin':
-       rows=c.execute('SELECT f.id,f.state,f.ticket_id,k.title FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id WHERE f.tenant_id=? ORDER BY f.id DESC LIMIT 200',(t,)).fetchall()
-      elif u['role']=='requester':
-       rows=c.execute('SELECT f.id,f.state,f.ticket_id,k.title FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id WHERE f.tenant_id=? AND k.requester_id=? ORDER BY f.id DESC LIMIT 200',(t,u['id'])).fetchall()
-      elif 'fulfilment_task_assignments' in tables:
-       rows=c.execute('SELECT DISTINCT f.id,f.state,f.ticket_id,k.title FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id JOIN fulfilment_task_assignments a ON a.task_id=f.id AND a.tenant_id=f.tenant_id WHERE f.tenant_id=? AND a.assignee_id=? ORDER BY f.id DESC LIMIT 200',(t,u['id'])).fetchall()
-    rows=[r for r in rows if state=='all' or ((str(r['state']).lower() in done_states)==(state=='completed'))]
-    body='<div class="card"><h2>Workflow records</h2><p class="muted">Showing up to 200 accessible records. These are actual workflow records, not notifications. Ticket details enforce their own access checks.</p>'
-    for group in ('approvals','fulfilment'):
-     body+='<p>'+esc(group.title())+': '+' '.join('<a class="btn" href="/workflow-records?type='+group+'&amp;state='+v+'">'+v.title()+'</a>' for v in ('pending','completed','all'))+'</p>'
-    body+='<table><tr><th>ID</th><th>Ticket</th><th>Workflow state</th><th>Action</th></tr>'
-    for r in rows:
-     body+='<tr><td>'+str(r['id'])+'</td><td>'+esc(r['title'])+'</td><td>'+esc(r['state'])+'</td><td><a href="/tickets/'+str(r['ticket_id'])+'">View ticket</a></td></tr>'
-    if not rows:body+='<tr><td colspan="4">No accessible matching records.</td></tr>'
-    body+='</table><p><a href="/notification-actions">Return to Action Centre</a></p></div>'
-    return self.page('Workflow Records',body,u)
-   if path.path=='/notification-actions':
-    # Read-only, user- and tenant-scoped action centre. No cross-user aggregation.
-    selected=q.get('status',['unread'])[0]
-    if selected not in ('all','unread','read'):selected='unread'
-    category=q.get('category',['all'])[0]
-    if category not in ('all','tickets','approvals','assets','fulfilment','other'):category='all'
-    records=c.execute('SELECT id,message,created_at,read_at,target_url FROM notifications WHERE tenant_id=? AND user_id=? ORDER BY id DESC LIMIT 250',(t,u['id'])).fetchall()
-    def action_category(target):
-     target=urllib.parse.urlsplit(target or '').path
-     if target.startswith('/tickets'):return 'tickets'
-     if target.startswith(('/approvals','/approval-')):return 'approvals'
-     if target.startswith(('/assets','/asset-','/change-requests','/serial-corrections')):return 'assets'
-     if target.startswith('/fulfilment'):return 'fulfilment'
-     return 'other'
-    # Enrich only exact ticket destinations, using tenant-scoped records.
-    # Unknown destinations never receive an invented priority or deadline.
-    ticket_info={}
-    for notice in records:
-     dest=urllib.parse.urlsplit(notice['target_url'] or '').path
-     parts=dest.split('/')
-     if len(parts)==3 and parts[1]=='tickets' and parts[2].isdigit():
-      tid=int(parts[2])
-      if tid not in ticket_info:
-       ticket_info[tid]=c.execute('SELECT priority,status,due_at,assignee_id,requester_id FROM tickets WHERE tenant_id=? AND id=?',(t,tid)).fetchone()
-    owners={r['id']:r['username'] for r in c.execute('SELECT id,username FROM users WHERE tenant_id=?',(t,)).fetchall()}
-    def ticket_context(notice):
-     dest=urllib.parse.urlsplit(notice['target_url'] or '').path.split('/')
-     if len(dest)!=3 or dest[1]!='tickets' or not dest[2].isdigit():return ('Not specified','Not specified','Not specified','Not specified')
-     info=ticket_info.get(int(dest[2]))
-     if not info:return ('Unavailable','Unavailable','Unavailable','Unavailable')
-     # Only reveal ticket attributes to its requester or authorised ticket staff.
-     if info['requester_id']!=u['id'] and not self.can(c,u,'ticket.manage'):
-      return ('Restricted','Restricted','Restricted','Restricted')
-     state=info['status'] or 'Unknown'
-     due=info['due_at'] or ''
-     overdue='Yes' if due and due < now() and state.lower() not in ('resolved','closed','cancelled') else 'No' if due else 'Not specified'
-     return (info['priority'] or 'Not specified',state,overdue,owners.get(info['assignee_id'],'Unassigned') if info['assignee_id'] else 'Unassigned')
-    priority_filter=q.get('priority',['all'])[0]
-    if priority_filter not in ('all','Critical','High','Medium','Low'):priority_filter='all'
-    queue_filter=q.get('queue',['all'])[0]
-    if queue_filter not in ('all','outstanding','completed','overdue'):queue_filter='all'
-    overdue_filter=q.get('overdue',['all'])[0]
-    if overdue_filter not in ('all','yes','no'):overdue_filter='all'
-    totals={'all':len(records),'unread':sum(not x['read_at'] for x in records),'read':sum(bool(x['read_at']) for x in records)}
-    visible=[x for x in records if (selected=='all' or (not x['read_at'])==(selected=='unread')) and (category=='all' or action_category(x['target_url'])==category)]
-    visible=[x for x in visible if (priority_filter=='all' or ticket_context(x)[0]==priority_filter) and (overdue_filter=='all' or ticket_context(x)[2].lower()==overdue_filter)]
-    # Queue membership is based on actual linked ticket status, never read/unread state.
-    if queue_filter!='all':
-     def in_queue(x):
-      _,state,late,_=ticket_context(x)
-      if state in ('Not specified','Unavailable','Restricted'):return False
-      done=state.lower() in ('resolved','closed','cancelled')
-      return (queue_filter=='completed' and done) or (queue_filter=='outstanding' and not done) or (queue_filter=='overdue' and late=='Yes')
-     visible=[x for x in visible if in_queue(x)]
-    # Read-only workflow summary for the currently filtered, authorised notifications.
-    actionable=[(x,ticket_context(x)) for x in visible]
-    linked=[v for x,v in actionable if v[1] not in ('Not specified','Unavailable','Restricted')]
-    outstanding=sum(v[1].lower() not in ('closed','resolved','cancelled') for v in linked)
-    overdue_count=sum(v[2]=='Yes' for v in linked)
-    high_count=sum(v[0] in ('Critical','High') and v[1].lower() not in ('closed','resolved','cancelled') for v in linked)
-    completed=sum(v[1].lower() in ('closed','resolved','cancelled') for v in linked)
-    # Supplement ticket insights with a tenant-scoped approval workflow summary.
-    # This is an aggregate of approvals on tickets the user may view, not a
-    # notification-read count or a claim about who must approve next.
-    if u['role']=='requester':
-     approval_rows=c.execute('SELECT a.state,COUNT(*) AS n FROM approvals a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id WHERE a.tenant_id=? AND k.requester_id=? GROUP BY a.state',(t,u['id'])).fetchall()
-    elif self.can(c,u,'approvals.view'):
-     approval_rows=c.execute('SELECT state,COUNT(*) AS n FROM approvals WHERE tenant_id=? GROUP BY state',(t,)).fetchall()
-    else:
-     approval_rows=[]
-    approval_counts={str(r['state']).lower():r['n'] for r in approval_rows}
-    approval_pending=approval_counts.get('pending',0)
-    approval_decided=sum(n for state,n in approval_counts.items() if state in ('approved','rejected'))
-    # Phase 10.20: record-backed, tenant-scoped asset and fulfilment summaries.
-    # A requester sees only records they initiated or tickets they requested.
-    # Tenant-wide aggregates are limited to administrators.
-    # Additive, idempotent repair of the original fulfilment schema for this tenant DB.
-    # Existing tables and records are preserved; no demo tasks are generated.
-    if not PG_MODE:
-     fulfilment_schema(c)
-    # Read-only schema detection: older tenant databases may not have fulfilment tables.
-    tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-    has_asset='asset_approvals' in tables
-    has_fulfil='fulfilment_tasks' in tables
-    has_assignment='fulfilment_task_assignments' in tables
-    asset_rows=[]
-    fulfil_rows=[]
-    if has_asset:
-     if u['role']=='admin':
-      asset_rows=c.execute('SELECT state,COUNT(*) AS n FROM asset_approvals WHERE tenant_id=? GROUP BY state',(t,)).fetchall()
-     elif u['role']=='requester':
-      asset_rows=c.execute('SELECT state,COUNT(*) AS n FROM asset_approvals WHERE tenant_id=? AND requested_by=? GROUP BY state',(t,u['id'])).fetchall()
-    if has_fulfil:
-     if u['role']=='admin':
-      fulfil_rows=c.execute('SELECT state,COUNT(*) AS n FROM fulfilment_tasks WHERE tenant_id=? GROUP BY state',(t,)).fetchall()
-     elif u['role']=='requester':
-      fulfil_rows=c.execute('SELECT f.state,COUNT(*) AS n FROM fulfilment_tasks f JOIN tickets k ON k.id=f.ticket_id AND k.tenant_id=f.tenant_id WHERE f.tenant_id=? AND k.requester_id=? GROUP BY f.state',(t,u['id'])).fetchall()
-     elif has_assignment:
-      fulfil_rows=c.execute('SELECT f.state,COUNT(*) AS n FROM fulfilment_tasks f JOIN fulfilment_task_assignments a ON a.task_id=f.id AND a.tenant_id=f.tenant_id WHERE f.tenant_id=? AND a.assignee_id=? GROUP BY f.state',(t,u['id'])).fetchall()
-    asset_counts={str(r['state']).lower():r['n'] for r in asset_rows}
-    fulfil_counts={str(r['state']).lower():r['n'] for r in fulfil_rows}
-    asset_pending=asset_counts.get('pending',0) if has_asset else 'Not available'
-    asset_decided=(asset_counts.get('approved',0)+asset_counts.get('rejected',0)) if has_asset else 'Not available'
-    fulfil_available=has_fulfil and (u['role'] in ('admin','requester') or has_assignment)
-    fulfil_pending=fulfil_counts.get('pending',0) if fulfil_available else 'Not available'
-    fulfil_completed=fulfil_counts.get('completed',0) if fulfil_available else 'Not available'
-    # Phase 10.21: explain optional workflow availability without modifying the DB.
-    readiness=[('Asset approvals',has_asset, 'asset_approvals'),
-               ('Fulfilment tasks',has_fulfil, 'fulfilment_tasks'),
-               ('Fulfilment assignments',has_assignment, 'fulfilment_task_assignments')]
-    readiness_html='<div class="card"><h3>Workflow data readiness</h3><p class="muted">Read-only checks for optional tables in this tenant database. Missing tables do not mean zero tasks.</p><table><thead><tr><th>Workflow</th><th>Availability</th></tr></thead><tbody>'
-    for workflow,available,table_name in readiness:
-     _wlink={'Asset approvals':'/asset-approvals','Fulfilment tasks':'/fulfilment','Fulfilment assignments':'/fulfilment'}.get(workflow,'/notification-actions');readiness_html+='<tr><td><a href="'+_wlink+'">'+esc(workflow)+'</a></td><td>'+('Available' if available else 'Not configured')+'</td></tr>'
-    readiness_html+='</tbody></table><p class="muted">This page does not create tables or change workflow records. Access to individual actions remains permission-controlled.</p></div>'
-    body='<div class="card"><h2>My notification actions</h2><p class="muted">Only notifications assigned to your account in this organisation are shown. Open an item to view its authorised destination.</p>'
-    body+=readiness_html
-    body+='<div class="grid">'+''.join('<a class="widget-link card" href="'+href+'"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></a>' for label,value,href in (('Outstanding linked tickets',outstanding,'/notification-actions?status=all&queue=outstanding'),('Overdue linked tickets',overdue_count,'/notification-actions?status=all&queue=overdue'),('High/Critical outstanding',high_count,'/notification-actions?status=all&queue=outstanding'),('Completed linked tickets',completed,'/notification-actions?status=all&queue=completed')))+'</div>'
-    body+='<div class="grid"><a class="widget-link card" href="/approvals"><h3>Pending approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_pending)+'</p></a><a class="widget-link card" href="/approvals"><h3>Decided approvals</h3><p style="font-size:1.7rem;font-weight:800">'+str(approval_decided)+'</p></a></div>'
-    body+='<div class="grid">'+''.join('<a class="widget-link card" href="'+href+'"><h3>'+label+'</h3><p style="font-size:1.7rem;font-weight:800">'+str(value)+'</p></a>' for label,value,href in (('Pending asset approvals',asset_pending,'/asset-approvals'),('Decided asset approvals',asset_decided,'/asset-approvals'),('Pending fulfilment tasks',fulfil_pending,'/fulfilment'),('Completed fulfilment tasks',fulfil_completed,'/fulfilment')))+'</div>'
-    body+='<p class="muted">Asset and fulfilment figures reflect workflow records, not notification read status. Not available means the supporting table is absent or the scope cannot be calculated. Administrators see tenant totals; requesters see their own requests; other staff see assigned fulfilment tasks only. <a href="/asset-approvals">Asset approvals</a> · <a href="/fulfilment">Fulfilment centre</a></p>'
-    body+='<p class="muted">Approval totals come from the approval workflow: requesters see approvals on their own tickets; authorised approval viewers see tenant totals. They do not represent unread notifications or individual assigned approval tasks.</p>'
-    body+='<p class="muted">Widgets count ticket-linked notifications in the current filtered list, not unique tickets or all organisation work.</p>'
-    body+='<div class="genz-context"><strong>Summary</strong> '+' '.join('<a href="/notification-actions?status='+key+'">'+key.title()+': '+str(totals[key])+'</a>' for key in ('all','unread','read'))+'</div>'
-    body+='<p>Category: '+' '.join('<a class="btn" href="/notification-actions?status='+selected+'&category='+cat+'">'+cat.title()+'</a>' for cat in ('all','tickets','approvals','assets','fulfilment','other'))+'</p>'
-    # Phase 10.23: per-user notification workflow queues; record access remains enforced by destination handlers.
-    workflow_counts={kind:sum(action_category(n['target_url'])==kind for n in records) for kind in ('tickets','approvals','assets','fulfilment','other')}
-    body+='<p><a class="btn" href="/workflow-records">Browse workflow records (approvals and fulfilment)</a></p>'
-    body+='<div class="card"><h3>Workflow notification queues</h3><p class="muted">Counts are notifications addressed to you, not workflow record totals. Open Action enforces destination permissions.</p><div class="grid">'
-    for kind in ('tickets','approvals','assets','fulfilment','other'):
-     body+='<div class="card"><strong>'+esc(kind.title())+'</strong><p>'+str(workflow_counts[kind])+' notifications</p><a class="btn" href="/notification-actions?category='+kind+'&amp;status=all">View queue</a></div>'
-    body+='</div><p>Workflow directories: <a href="/tickets">Tickets</a> · <a href="/approvals">Approvals</a> · <a href="/asset-approvals">Asset approvals</a> · <a href="/fulfilment">Fulfilment</a>. Directory permissions are checked when opened.</p></div>'
-    body+='<p>Priority: '+ ' '.join('<a class="btn" href="/notification-actions?status='+selected+'&category='+category+'&priority='+v+'">'+v+'</a>' for v in ('all','Critical','High','Medium','Low'))+'</p>'
-    body+='<p>Ticket action queue: '+ ' '.join('<a class="btn" href="/notification-actions?status=all&amp;category='+category+'&priority='+priority_filter+'&queue='+v+'">'+v.title()+'</a>' for v in ('all','outstanding','overdue','completed'))+'</p>'
-    body+='<p class="muted">Queue filters apply to authorised ticket-linked notifications only. Approval, asset and fulfilment workflows remain accessible through their existing action centres.</p>'
-    body+='<p>Overdue: '+ ' '.join('<a class="btn" href="/notification-actions?status='+selected+'&category='+category+'&priority='+priority_filter+'&queue='+queue_filter+'&overdue='+v+'">'+v.title()+'</a>' for v in ('all','yes','no'))+'</p>'
-    body+='<p class="muted">Priority, owner and overdue indicators are available for linked tickets only. Other workflows remain unspecified until verified.</p>'
-    body+='<div style="overflow-x:auto"><table><thead><tr><th>Notification</th><th>Category</th><th>Received</th><th>Status</th><th>Priority</th><th>Work status</th><th>Overdue</th><th>Responsible</th><th>Action</th></tr></thead><tbody>'
-    for x in visible:
-     priority,work_status,overdue,responsible=ticket_context(x)
-     body+='<tr><td>'+esc(x['message'])+'</td><td>'+esc(action_category(x['target_url']).title())+'</td><td>'+esc(x['created_at'])+'</td><td>'+('Read' if x['read_at'] else 'Unread')+'</td><td>'+esc(priority)+'</td><td>'+esc(work_status)+'</td><td>'+esc(overdue)+'</td><td>'+esc(responsible)+'</td><td><a class="btn" href="/notifications/open/'+str(x['id'])+'">Open action</a></td></tr>'
-    if not visible:body+='<tr><td colspan="9">No matching actions.</td></tr>'
-    body+='</tbody></table></div><p><a href="/notifications">Notification history</a></p></div>'
-    return self.page('Notification Action Centre',body,u)
    if path.path=='/notifications':
     # GENZ_V116_ACTION_CENTRE
     view=q.get('view',['all'])[0];kind=q.get('type',['all'])[0]
@@ -2065,214 +1510,7 @@ class H(BaseHTTPRequestHandler):
     matches=c.execute("SELECT id,title FROM knowledge_articles WHERE tenant_id=? AND status='Published' AND (lower(title) LIKE ? OR lower(body) LIKE ?) ORDER BY id DESC LIMIT 5",(t,'%'+suggestion.lower()+'%','%'+suggestion.lower()+'%')).fetchall() if suggestion else []
     suggestion_box='<div class="card"><h3>Find a solution before submitting</h3><form method="get" action="/tickets/new"><input name="q" value="'+esc(suggestion)+'" placeholder="Describe your issue"><button>Find solutions</button></form>'+''.join('<p><a href="/knowledge?q='+urllib.parse.quote(x['title'])+'">'+esc(x['title'])+'</a></p>' for x in matches)+'</div>'
     assets=c.execute("SELECT id,tag,name FROM assets WHERE tenant_id=? AND status='Active' ORDER BY tag",(t,)).fetchall()
-    return self.page('New service ticket',suggestion_box+'<div class="card"><form method="post" action="/tickets/new">'+self.token()+'<label>Title</label><input name="title" maxlength="160" required><label>Description</label><textarea name="description" rows="4"></textarea><label>Category</label><select name="category">'+options([(x,x) for x in pack_categories(tenant_industry(c,t))])+'</select><label>Priority</label><select name="priority">'+options([(x,x) for x in ['Low','Medium','High','Critical']],'Medium')+'</select><label>Related asset (optional)</label><select name="asset_id"><option value="">None</option>'+options([(a['id'],a['tag']+' · '+a['name']) for a in assets])+'</select><p><button>Create ticket</button></p></form></div>',u)
-   if path.path=='/ticket-sla/pauses':
-    if not self.can(c,u,'ticket.manage'):return self.denied('SLA Pause History')
-    sla_pause_schema(c)
-    rows=c.execute("SELECT p.*,k.title FROM sla_pause_intervals p JOIN tickets k ON k.id=p.ticket_id AND k.tenant_id=p.tenant_id WHERE p.tenant_id=? ORDER BY p.id DESC LIMIT 250",(t,)).fetchall()
-    body='<div class="card"><h3>Approved SLA pause intervals</h3><p>Pauses are recorded only after an exception is approved. These records do not yet extend deadlines or alter compliance calculations.</p><table><tr><th>Ticket</th><th>Exception</th><th>Started (UTC)</th><th>Ended (UTC)</th><th>Elapsed hours</th><th>Reason</th><th>Action</th></tr>'
-    for r in rows:
-     try:
-      start=datetime.fromisoformat(r['started_at'].replace('Z','+00:00'))
-      end=datetime.fromisoformat((r['ended_at'] or now()).replace('Z','+00:00'))
-      elapsed=max(0,(end-start).total_seconds()/3600)
-      duration=str(round(elapsed,2))
-     except (ValueError,TypeError,AttributeError):duration='Unknown'
-     body+='<tr><td><a href="/tickets/'+str(r['ticket_id'])+'">#'+str(r['ticket_id'])+' '+esc(r['title'])+'</a></td><td>#'+str(r['exception_id'])+'</td><td>'+esc(r['started_at'])+'</td><td>'+esc(r['ended_at'] or 'Active')+'</td><td>'+duration+'</td><td>'+esc(r['reason'])+'</td><td>'
-     if role=='admin' and not r['ended_at']:
-      body+='<form method="post" action="/ticket-sla/pauses/resume">'+self.token()+'<input type="hidden" name="id" value="'+str(r['id'])+'"><button>Resume SLA tracking</button></form>'
-     body+='</td></tr>'
-    body+='</table>'
-    if role=='admin':
-     body+='<h3>Start approved pause</h3><form method="post" action="/ticket-sla/pauses/start">'+self.token()+'<label>Approved exception ID</label><input type="number" min="1" name="exception_id" required><label>Reason for starting pause</label><textarea name="reason" maxlength="1000" required></textarea><button>Start pause</button></form>'
-    return self.page('SLA Pause History',body+'</div>',u)
-   if path.path=='/ticket-sla/exceptions':
-    if not self.can(c,u,'ticket.manage'):return self.denied('SLA Exceptions')
-    sla_exception_schema(c)
-    rows=c.execute("SELECT e.*,k.title,x.username requester FROM sla_exception_requests e JOIN tickets k ON k.id=e.ticket_id AND k.tenant_id=e.tenant_id LEFT JOIN users x ON x.id=e.requested_by AND x.tenant_id=e.tenant_id WHERE e.tenant_id=? ORDER BY e.id DESC LIMIT 250",(t,)).fetchall()
-    body='<div class="card"><h3>SLA exception requests</h3><p>Exception approvals are recorded for governance only. They do not yet pause clocks, extend deadlines or alter compliance calculations.</p><form method="post" action="/ticket-sla/exceptions/request">'+self.token()+'<label>Ticket ID</label><input name="ticket_id" type="number" min="1" required><label>Business justification</label><textarea name="reason" maxlength="1000" required></textarea><button>Submit exception request</button></form><table><tr><th>Ticket</th><th>Requester</th><th>Reason</th><th>State</th><th>Decision</th></tr>'
-    for r in rows:
-     body+='<tr><td><a href="/tickets/'+str(r['ticket_id'])+'">#'+str(r['ticket_id'])+' '+esc(r['title'])+'</a></td><td>'+esc(r['requester'] or '')+'</td><td>'+esc(r['reason'])+'</td><td>'+esc(r['state'])+'</td><td>'
-     if role=='admin' and r['state']=='Pending' and r['requested_by']!=u['id']:
-      body+='<form method="post" action="/ticket-sla/exceptions/decide">'+self.token()+'<input type="hidden" name="id" value="'+str(r['id'])+'"><input name="reason" placeholder="Decision reason" required maxlength="1000"><button name="decision" value="Approved">Approve</button><button name="decision" value="Rejected">Reject</button></form>'
-     else:body+=esc(r['decision_reason'] or '')
-     body+='</td></tr>'
-    return self.page('SLA Exceptions',body+'</table></div>',u)
-   if path.path=='/ticket-sla/resolution-cycles':
-    if not self.can(c,u,'ticket.manage'):return self.denied('Resolution Cycle Review')
-    ticket_resolution_history_schema(c);sla_pause_schema(c);service_sla_schema(c)
-    events=c.execute("SELECT h.ticket_id,h.event_type,h.event_at,h.previous_resolved_at,k.title FROM ticket_resolution_history h JOIN tickets k ON k.id=h.ticket_id AND k.tenant_id=h.tenant_id WHERE h.tenant_id=? ORDER BY h.ticket_id,h.event_at,h.id",(t,)).fetchall()
-    cycles=[];last_reopen={};last_resolution={};quality={'missing_start':0,'repeated_resolution':0,'invalid_event':0}
-    for event in events:
-     tid=event['ticket_id']
-     if event['event_type']=='reopened':last_reopen[tid]=event['event_at']
-     elif event['event_type']=='resolved':
-      start=last_reopen.get(tid)
-      end=event['event_at']
-      flag='Complete boundary' if start else 'Initial boundary unknown'
-      if not start:quality['missing_start']+=1
-      if tid in last_resolution and (not start or start<=last_resolution[tid]):
-       flag='Review event sequence';quality['repeated_resolution']+=1
-      try:
-       end_dt=datetime.fromisoformat(end.replace('Z','+00:00'))
-       start_dt=datetime.fromisoformat(start.replace('Z','+00:00')) if start else None
-       if end_dt.tzinfo is None:end_dt=end_dt.replace(tzinfo=timezone.utc)
-       if start_dt and start_dt.tzinfo is None:start_dt=start_dt.replace(tzinfo=timezone.utc)
-       seconds=0.0;intervals=0
-       pauses=c.execute('SELECT started_at,ended_at FROM sla_pause_intervals WHERE tenant_id=? AND ticket_id=?',(t,tid)).fetchall()
-       for pause in pauses:
-        a=datetime.fromisoformat(pause['started_at'].replace('Z','+00:00'))
-        b=datetime.fromisoformat(pause['ended_at'].replace('Z','+00:00')) if pause['ended_at'] else end_dt
-        if a.tzinfo is None:a=a.replace(tzinfo=timezone.utc)
-        if b.tzinfo is None:b=b.replace(tzinfo=timezone.utc)
-        overlap_start=max(a,start_dt) if start_dt else a
-        overlap_end=min(b,end_dt)
-        if overlap_end>overlap_start:seconds+=(overlap_end-overlap_start).total_seconds();intervals+=1
-       assessment='Not assessed: reopened cycle' if start else 'Not assessed: missing snapshot'
-       if not start and flag=='Initial boundary unknown':
-        snapshot=c.execute('SELECT due_at FROM ticket_sla_snapshots WHERE tenant_id=? AND ticket_id=?',(t,tid)).fetchone()
-        if snapshot and snapshot['due_at']:
-         try:
-          original=datetime.fromisoformat(snapshot['due_at'].replace('Z','+00:00'))
-          if original.tzinfo is None:original=original.replace(tzinfo=timezone.utc)
-          from datetime import timedelta
-          adjusted=original+timedelta(seconds=seconds)
-          assessment='Provisional on time' if end_dt<=adjusted else 'Provisional late'
-         except (ValueError,TypeError,AttributeError):assessment='Not assessed: invalid snapshot'
-       if flag=='Review event sequence':assessment='Not assessed: event sequence'
-       cycles.append((tid,event['title'],start or 'Initial cycle',end,intervals,round(seconds/3600,2),flag,assessment))
-       last_resolution[tid]=end
-      except (ValueError,TypeError,AttributeError):quality['invalid_event']+=1;continue
-    body='<div class="card"><h3>Resolution cycles and attributed SLA pauses</h3><p>Shows recorded resolution events and pause hours overlapping each cycle. Initial cycles have no recorded start boundary; earlier events are not reconstructed. Data-quality flags identify missing cycle boundaries and inconsistent event sequences. Initial-cycle resolution is provisionally compared with the original SLA snapshot plus attributed pause time. Reopened cycles and invalid sequences remain unassessed. No aggregate compliance percentage is asserted.</p><table><tr><th>Ticket</th><th>Cycle begins</th><th>Resolved</th><th>Overlapping pauses</th><th>Pause hours</th><th>Data quality</th><th>Provisional SLA assessment</th></tr>'
-    body+='<p>Initial boundary missing: '+str(quality['missing_start'])+' · Event sequence needs review: '+str(quality['repeated_resolution'])+' · Invalid event timestamps: '+str(quality['invalid_event'])+'</p>'
-    for tid,title,start,end,n,hours,flag,assessment in cycles[-250:]:
-     body+='<tr><td><a href="/tickets/'+str(tid)+'">#'+str(tid)+' '+esc(title)+'</a></td><td>'+esc(start)+'</td><td>'+esc(end)+'</td><td>'+str(n)+'</td><td>'+str(hours)+'</td></tr>'
-    return self.page('Resolution Cycle Review',body+'</table></div>',u)
-   if path.path=='/ticket-sla/resolution-events':
-    if not self.can(c,u,'ticket.manage'):return self.denied('Resolution Event History')
-    ticket_resolution_history_schema(c)
-    rows=c.execute("SELECT h.ticket_id,h.event_type,h.event_at,h.reason,h.previous_resolved_at,x.username FROM ticket_resolution_history h LEFT JOIN users x ON x.id=h.actor_id AND x.tenant_id=h.tenant_id WHERE h.tenant_id=? ORDER BY h.id DESC LIMIT 250",(t,)).fetchall()
-    body='<div class="card"><h3>Ticket resolution and reopening events</h3><p>Newly recorded events only. Older ticket lifecycle actions cannot be reconstructed automatically. This is a historical audit view, not yet an SLA pause or exception calculation.</p><table><tr><th>Ticket</th><th>Event</th><th>UTC time</th><th>Actor</th><th>Reason</th><th>Previous resolution</th></tr>'
-    for r in rows:
-     body+='<tr><td><a href="/tickets/'+str(r['ticket_id'])+'">#'+str(r['ticket_id'])+'</a></td><td>'+esc(r['event_type'])+'</td><td>'+esc(r['event_at'])+'</td><td>'+esc(r['username'] or '')+'</td><td>'+esc(r['reason'] or '')+'</td><td>'+esc(r['previous_resolved_at'] or '')+'</td></tr>'
-    return self.page('Resolution Event History',body+'</table></div>',u)
-   if path.path=='/ticket-sla/snapshot-compliance':
-    if not self.can(c,u,'ticket.manage'):return self.denied('Snapshot SLA Compliance')
-    service_sla_schema(c)
-    ticket_lifecycle_schema(c)
-    rows=c.execute("SELECT k.id,k.status,k.priority,k.due_at,ss.due_at snapshot_due,ss.target_hours,ss.policy_source,ss.service_id,r.resolved_at,sc.service_name FROM ticket_sla_snapshots ss JOIN tickets k ON k.id=ss.ticket_id AND k.tenant_id=ss.tenant_id LEFT JOIN ticket_resolutions r ON r.ticket_id=k.id AND r.tenant_id=k.tenant_id LEFT JOIN service_catalogue sc ON sc.id=ss.service_id AND sc.tenant_id=ss.tenant_id WHERE ss.tenant_id=? ORDER BY ss.created_at DESC LIMIT 5000",(t,)).fetchall()
-    totals={};unresolved=0;invalid=0;changed=0
-    for r in rows:
-     if r['due_at']!=r['snapshot_due']:changed+=1
-     if not r['resolved_at']:
-      unresolved+=1;continue
-     try:
-      due=sla_effective_due(c,t,r['id'],r['snapshot_due'])
-      done=datetime.fromisoformat(r['resolved_at'].replace('Z','+00:00'))
-      if due.tzinfo is None:due=due.replace(tzinfo=timezone.utc)
-      if done.tzinfo is None:done=done.replace(tzinfo=timezone.utc)
-     except (ValueError,TypeError,AttributeError):invalid+=1;continue
-     key=(r['service_name'] or 'General ticket',r['priority'],r['policy_source'])
-     if key not in totals:totals[key]=[0,0]
-     totals[key][0]+=1
-     if done<=due:totals[key][1]+=1
-    body='<div class="card"><h3>Ticket SLA snapshot compliance</h3><p>Compares recorded resolution time to the original SLA snapshot plus approved pause intervals. Includes up to 5,000 recent snapshotted tickets. Older tickets without snapshots are excluded. Reopening can replace the recorded resolution time.</p><table><tr><th>Service</th><th>Priority</th><th>Policy source</th><th>Measured</th><th>On time</th><th>On-time %</th></tr>'
-    for (service,priority,source),(count,ontime) in sorted(totals.items()):
-     body+='<tr><td>'+esc(service)+'</td><td>'+esc(priority)+'</td><td>'+esc(source)+'</td><td>'+str(count)+'</td><td>'+str(ontime)+'</td><td>'+str(round(100*ontime/count,1))+'%</td></tr>'
-    body+='</table><p>Unresolved or without recorded resolution: '+str(unresolved)+'; invalid timestamps: '+str(invalid)+'; current deadlines different from snapshots: '+str(changed)+'.</p><p><a href="/ticket-sla">Back to SLA Monitoring</a></p></div>'
-    return self.page('Snapshot SLA Compliance',body,u)
-   if path.path=='/ticket-sla/service-targets':
-    if role!='admin':return self.denied('Service SLA Targets')
-    service_sla_schema(c)
-    services=c.execute('SELECT id,service_name AS name FROM service_catalogue WHERE tenant_id=? ORDER BY name',(t,)).fetchall()
-    body='<div class="card"><h3>Service-specific resolution targets</h3><p>Targets apply to new service tickets only. Existing ticket deadlines and snapshots are unchanged.</p><form method="post" action="/ticket-sla/service-targets">'+self.token()+'<label>Service</label><select name="service_id">'
-    for item in services:body+='<option value="'+str(item['id'])+'">'+esc(item['name'])+'</option>'
-    body+='</select><label>Priority</label><select name="priority">'+options([(p,p) for p in ('Low','Medium','High','Critical')])+'</select><label>Resolution hours (1-8760)</label><input type="number" name="hours" min="1" max="8760" required><button>Save target</button></form><table><tr><th>Service</th><th>Priority</th><th>Hours</th></tr>'
-    rows=c.execute('SELECT s.service_name AS name,p.priority,p.target_hours FROM service_sla_targets p JOIN service_catalogue s ON s.id=p.service_id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=? ORDER BY s.name,p.priority',(t,)).fetchall()
-    for r in rows:body+='<tr><td>'+esc(r['name'])+'</td><td>'+esc(r['priority'])+'</td><td>'+str(r['target_hours'])+'</td></tr>'
-    return self.page('Service SLA Targets',body+'</table></div>',u)
-   if path.path=='/ticket-sla/compliance':
-    if not self.can(c,u,'ticket.manage'):return self.denied('SLA Resolution Compliance')
-    ticket_lifecycle_schema(c)
-    rows=c.execute("SELECT k.id,k.category,k.priority,k.due_at,r.resolved_at FROM ticket_resolutions r JOIN tickets k ON k.id=r.ticket_id AND k.tenant_id=r.tenant_id WHERE r.tenant_id=? AND r.resolved_at IS NOT NULL ORDER BY r.resolved_at DESC LIMIT 5000",(t,)).fetchall()
-    groups={};unknown=0
-    for r in rows:
-     try:
-      due=datetime.fromisoformat(r['due_at'].replace('Z','+00:00'));done=datetime.fromisoformat(r['resolved_at'].replace('Z','+00:00'))
-      if due.tzinfo is None:due=due.replace(tzinfo=timezone.utc)
-      if done.tzinfo is None:done=done.replace(tzinfo=timezone.utc)
-     except (ValueError,TypeError,AttributeError):
-      unknown+=1;continue
-     key=(r['category'] or 'Uncategorised',r['priority'] or 'Unknown')
-     if key not in groups:groups[key]=[0,0]
-     groups[key][0]+=1
-     if done<=due:groups[key][1]+=1
-    body='<div class="card"><h3>Historical resolution compliance</h3><p>Compares recorded resolution timestamps with ticket due dates for up to 5,000 recent resolved records. This is a retrospective due-date measure, not an SLA policy snapshot. Reopened tickets may have their original resolution record replaced.</p><table><tr><th>Ticket category</th><th>Priority</th><th>Measured</th><th>On time</th><th>On-time %</th></tr>'
-    for (category,priority),(total,ontime) in sorted(groups.items()):
-     body+='<tr><td>'+esc(category)+'</td><td>'+esc(priority)+'</td><td>'+str(total)+'</td><td>'+str(ontime)+'</td><td>'+str(round(100*ontime/total,1))+'%</td></tr>'
-    body+='</table><p>Records with missing or invalid timestamps: '+str(unknown)+'</p><p><a href="/ticket-sla">Back to SLA Monitoring</a></p></div>'
-    return self.page('SLA Resolution Compliance',body,u)
-   if path.path=='/ticket-sla/trends':
-    if not self.can(c,u,'ticket.manage'):return self.denied('SLA Alert Trends')
-    ticket_sla_schema(c)
-    rows=c.execute("SELECT substr(created_at,1,7) month,kind,COUNT(DISTINCT ticket_id) tickets,COUNT(*) deliveries FROM ticket_sla_alerts WHERE tenant_id=? GROUP BY substr(created_at,1,7),kind ORDER BY month DESC,kind LIMIT 100",(t,)).fetchall()
-    body='<div class="card"><h3>Recorded SLA alert trends</h3><p>Monthly counts of distinct tickets with approaching or breached alerts, and notification deliveries. This is not a historical SLA attainment rate; alerts only exist after monitoring scans have run.</p><table><tr><th>Month (UTC)</th><th>Alert type</th><th>Distinct tickets</th><th>Deliveries</th></tr>'
-    for r in rows:
-     body+='<tr><td>'+esc(r['month'])+'</td><td>'+esc(r['kind'])+'</td><td>'+str(r['tickets'])+'</td><td>'+str(r['deliveries'])+'</td></tr>'
-    body+='</table><p><a href="/ticket-sla">Back to SLA Monitoring</a></p></div>'
-    return self.page('SLA Alert Trends',body,u)
-   if path.path=='/ticket-sla/analytics':
-    if not self.can(c,u,'ticket.manage'):return self.denied('SLA Analytics')
-    rows=c.execute("SELECT k.id,k.priority,k.due_at,k.status,k.assignee_id,x.username agent FROM tickets k LEFT JOIN users x ON x.id=k.assignee_id AND x.tenant_id=k.tenant_id WHERE k.tenant_id=? AND k.status NOT IN ('Resolved','Closed')",(t,)).fetchall()
-    current=datetime.now(timezone.utc);by_priority={};by_agent={}
-    for r in rows:
-     try:
-      due=sla_effective_due(c,t,r['id'],r['due_at'])
-      paused=bool(c.execute('SELECT 1 FROM sla_pause_intervals WHERE tenant_id=? AND ticket_id=? AND ended_at IS NULL',(t,r['id'])).fetchone())
-      breached=not paused and due<current
-     except (ValueError,TypeError):continue
-     p=r['priority'];agent=r['agent'] or 'Unassigned'
-     for group,key in ((by_priority,p),(by_agent,agent)):
-      group.setdefault(key,[0,0]);group[key][0]+=1;group[key][1]+=int(breached)
-    def table_for(data):
-     out='<table><tr><th>Group</th><th>Open tickets</th><th>Currently breached</th><th>Breach %</th></tr>'
-     for name,(total,breached) in sorted(data.items()):
-      out+='<tr><td>'+esc(name)+'</td><td>'+str(total)+'</td><td>'+str(breached)+'</td><td>'+('%.1f'%(100*breached/total) if total else '0')+'%</td></tr>'
-     return out+'</table>'
-    body='<div class="card"><p>Current open-ticket SLA exposure based on effective due dates, excluding active pauses from breach counts. These figures are not historical SLA attainment rates.</p><h2>By priority</h2>'+table_for(by_priority)+'</div><div class="card"><h2>By assigned agent</h2>'+table_for(by_agent)+'</div><p><a href="/ticket-sla">Return to SLA monitoring</a></p>'
-    return self.page('SLA Breach Analytics',body,u)
-   if path.path=='/ticket-sla/history':
-    if not self.can(c,u,'ticket.manage'):return self.denied('SLA Escalation History')
-    ticket_sla_schema(c)
-    rows=c.execute('SELECT a.ticket_id,a.kind,a.created_at,k.title,x.username recipient FROM ticket_sla_alerts a JOIN tickets k ON k.id=a.ticket_id AND k.tenant_id=a.tenant_id JOIN users x ON x.id=a.recipient_id AND x.tenant_id=a.tenant_id WHERE a.tenant_id=? ORDER BY a.created_at DESC LIMIT 250',(t,)).fetchall()
-    if role!='admin':rows=[r for r in rows if c.execute('SELECT 1 FROM ticket_sla_alerts WHERE tenant_id=? AND ticket_id=? AND kind=? AND recipient_id=?',(t,r['ticket_id'],r['kind'],u['id'])).fetchone()]
-    body='<div class="card"><h2>SLA alert and escalation history</h2><table><tr><th>Time</th><th>Ticket</th><th>Alert</th><th>Recipient</th></tr>'
-    for r in rows:body+='<tr><td>'+esc(r['created_at'])+'</td><td><a href="/tickets/'+str(r['ticket_id'])+'">#'+str(r['ticket_id'])+' '+esc(r['title'])+'</a></td><td>'+esc(r['kind'])+'</td><td>'+esc(r['recipient'])+'</td></tr>'
-    return self.page('SLA Escalation History',body+'</table><a href="/ticket-sla">Return to SLA monitoring</a></div>',u)
-   if path.path=='/ticket-sla':
-    if not self.can(c,u,'ticket.manage'):return self.denied('Ticket SLA Monitoring')
-    rows=c.execute("SELECT k.id,k.title,k.status,k.priority,k.due_at,a.username assignee FROM tickets k LEFT JOIN users a ON a.id=k.assignee_id AND a.tenant_id=k.tenant_id WHERE k.tenant_id=? AND k.status NOT IN ('Resolved','Closed') ORDER BY k.due_at ASC LIMIT 500",(t,)).fetchall()
-    current=datetime.now(timezone.utc);breached=0;approaching=0;table=''
-    for r in rows:
-     try:
-      due=sla_effective_due(c,t,r['id'],r['due_at'])
-      hours=(due-current).total_seconds()/3600
-      paused=bool(c.execute('SELECT 1 FROM sla_pause_intervals WHERE tenant_id=? AND ticket_id=? AND ended_at IS NULL',(t,r['id'])).fetchone())
-      label='Paused' if paused else 'Breached' if hours<0 else 'Approaching (2h)' if hours<=2 else 'Within target'
-     except (ValueError,TypeError):label='Unknown'
-     breached+=label=='Breached';approaching+=label=='Approaching (2h)'
-     table+='<tr><td><a href="/tickets/'+str(r['id'])+'">#'+str(r['id'])+' '+esc(r['title'])+'</a></td><td>'+esc(r['priority'])+'</td><td>'+esc(r['assignee'] or 'Unassigned')+'</td><td>'+esc(r['due_at'])+'</td><td>'+label+'</td></tr>'
-    body='<div class="grid"><div class="card"><h3>Breached</h3><div class="metric">'+str(breached)+'</div></div><div class="card"><h3>Approaching deadline</h3><div class="metric">'+str(approaching)+'</div></div></div><div class="card"><p>Uses effective SLA deadlines including recorded pauses. Original stored deadlines are unchanged. Monitoring does not change ticket status.</p>'
-    if role=='admin':
-     ticket_sla_schema(c)
-     body+='<div class="card"><h3>Priority warning thresholds</h3><p>Configure hours before deadline when approaching alerts begin.</p>'
-     for p in ('Low','Medium','High','Critical'):
-      setting=c.execute('SELECT warning_hours FROM ticket_sla_policies WHERE tenant_id=? AND priority=?',(t,p)).fetchone()
-      body+='<form method="post" action="/ticket-sla/policy">'+self.token()+'<input type="hidden" name="priority" value="'+p+'"><label>'+p+' (hours)</label><input type="number" name="hours" min="1" max="168" value="'+str(setting['warning_hours'] if setting else 2)+'"><button>Save</button></form>'
-     body+='</div>'
-    if role=='admin':body+='<form method="post" action="/ticket-sla/scan">'+self.token()+'<button>Scan deadlines and notify</button></form>'
-    body+='<p><a href="/ticket-sla/history">View SLA escalation history</a> · <a href="/ticket-sla/analytics">SLA breach analytics</a> · <a href="/ticket-sla/trends">SLA alert trends</a> · <a href="/ticket-sla/compliance">Resolution compliance</a> · <a href="/ticket-sla/service-targets">Service SLA targets</a> · <a href="/ticket-sla/snapshot-compliance">Snapshot compliance</a> · <a href="/ticket-sla/resolution-events">Resolution events</a> · <a href="/ticket-sla/resolution-cycles">Resolution cycles</a> · <a href="/ticket-sla/exceptions">SLA exceptions</a> · <a href="/ticket-sla/pauses">SLA pauses</a></p><table><tr><th>Ticket</th><th>Priority</th><th>Agent</th><th>Due (UTC)</th><th>SLA state</th></tr>'+table+'</table></div>'
-    return self.page('Ticket SLA Monitoring',body,u)
+    return self.page('New service ticket',suggestion_box+'<div class="card"><form method="post" action="/tickets/new">'+self.token()+'<label>Title</label><input name="title" maxlength="160" required><label>Description</label><textarea name="description" rows="4"></textarea><label>Category</label><select name="category">'+options([(x,x) for x in ['General','Hardware','Software','Network','ERP','POS','Access','Security','Offboarding']])+'</select><label>Priority</label><select name="priority">'+options([(x,x) for x in ['Low','Medium','High','Critical']],'Medium')+'</select><label>Related asset (optional)</label><select name="asset_id"><option value="">None</option>'+options([(a['id'],a['tag']+' · '+a['name']) for a in assets])+'</select><p><button>Create ticket</button></p></form></div>',u)
    if path.path=='/agent-performance':
      if role not in ('admin','agent'):return self.denied('Agent performance')
      ticket_lifecycle_schema(c)
@@ -2290,17 +1528,6 @@ class H(BaseHTTPRequestHandler):
       ratings=c.execute('SELECT count(*) n,avg(stars) avg_stars FROM ticket_ratings WHERE tenant_id=? AND agent_id=?',(t,aid)).fetchone()
       body+='<tr><td>'+esc(agent['username'])+'</td><td>'+str(active)+'</td><td>'+str(resolved)+'</td><td>'+('%.1f'% (sum(hours)/len(hours)) if hours else 'N/A')+'</td><td>'+('%.2f'%ratings['avg_stars'] if ratings['avg_stars'] is not None else 'N/A')+'</td><td>'+str(ratings['n'])+'</td></tr>'
      return self.page('Agent Performance',body+'</table></div>',u)
-   if path.path=='/tickets/bulk/history':
-    if not self.can(c,u,'ticket.manage'):return self.denied('Bulk Ticket History')
-    bulk_history_schema(c)
-    sql='SELECT b.*,x.username FROM ticket_bulk_batches b JOIN users x ON x.id=b.actor_id AND x.tenant_id=b.tenant_id WHERE b.tenant_id=?'
-    args=[t]
-    if role!='admin':sql+=' AND b.actor_id=?';args.append(u['id'])
-    rows=c.execute(sql+' ORDER BY b.id DESC LIMIT 100',tuple(args)).fetchall()
-    body='<div class="card"><h2>Bulk operation history</h2><p>Tenant-scoped history. Agents see their own operations.</p><table><tr><th>Time</th><th>Performed by</th><th>Action</th><th>Updated</th><th>Skipped</th><th>Rejected</th></tr>'
-    for r in rows:
-     body+='<tr><td>'+esc(r['created_at'])+'</td><td>'+esc(r['username'])+'</td><td>'+esc(r['action'])+'</td><td>'+esc(r['succeeded_json'])+'</td><td>'+esc(r['skipped_json'])+'</td><td>'+esc(r['rejected_json'])+'</td></tr>'
-    return self.page('Bulk Ticket History',body+'</table><p><a href="/tickets/bulk">Back to bulk management</a></p></div>',u)
    if path.path=='/tickets/bulk':
     if not self.can(c,u,'ticket.manage'):return self.denied('Bulk Ticket Management')
     rows=c.execute("SELECT id,title,status,priority,assignee_id FROM tickets WHERE tenant_id=? AND status NOT IN ('Resolved','Closed') ORDER BY id DESC LIMIT 100",(t,)).fetchall()
@@ -2309,8 +1536,8 @@ class H(BaseHTTPRequestHandler):
     for r in rows:
      if role=='admin' or r['assignee_id']==u['id']:
       body+='<tr><td><input type="checkbox" name="selected" value="'+str(r['id'])+'"></td><td><a href="/tickets/'+str(r['id'])+'">'+esc(r['title'])+'</a></td><td>'+esc(r['status'])+'</td><td>'+esc(r['priority'])+'</td></tr>'
-    body+='</table><label>Action</label><select name="action"><option value="priority">Change priority</option><option value="assign">Assign agent (administrators only)</option><option value="status">Change status (In Progress / Pending)</option></select><label>New status</label><select name="new_status"><option value="In Progress">In Progress</option><option value="Pending">Pending</option></select><label>Priority</label><select name="priority">'+options([(x,x) for x in ('Low','Medium','High','Critical')])+'</select><label>Assign to</label><select name="assignee_id">'+options([(x['id'],x['username']) for x in agents])+'</select><button>Apply to selected tickets</button></form></div>'
-    return self.page('Bulk Ticket Management',body+'<p><a href="/tickets/bulk/history">View bulk operation history</a></p>',u)
+    body+='</table><label>Action</label><select name="action"><option value="priority">Change priority</option><option value="assign">Assign agent (administrators only)</option></select><label>Priority</label><select name="priority">'+options([(x,x) for x in ('Low','Medium','High','Critical')])+'</select><label>Assign to</label><select name="assignee_id">'+options([(x['id'],x['username']) for x in agents])+'</select><button>Apply to selected tickets</button></form></div>'
+    return self.page('Bulk Ticket Management',body,u)
    if path.path=='/tickets':
     status=q.get('status',[''])[0];term=q.get('q',[''])[0][:100]
     sql='SELECT t.*,r.username requester,a.username assignee FROM tickets t JOIN users r ON r.id=t.requester_id LEFT JOIN users a ON a.id=t.assignee_id WHERE t.tenant_id=?';args=[t]
@@ -2345,7 +1572,7 @@ class H(BaseHTTPRequestHandler):
     if not r or (role=='requester' and r['requester_id']!=u['id']):return self.send('Not found',404)
     ticket_lifecycle_schema(c)
     agents=c.execute("SELECT id,username FROM users WHERE tenant_id=? AND role IN ('admin','agent')",(t,)).fetchall();com=c.execute('SELECT c.*,u.username FROM comments c JOIN users u ON u.id=c.author_id WHERE c.ticket_id=? ORDER BY c.id',(id,)).fetchall()
-    body=f'<div class="card"><p><b>Status:</b> {esc(r["status"])} · <b>Priority:</b> {esc(r["priority"])} · <b>Category:</b> {esc(r["category"])}</p><p>{esc(r["description"])}</p><p class="muted">Created {esc(fmt_datetime(r['created_at'],tenant_locale(c,t)))} · SLA target {esc(fmt_datetime(r['due_at'],tenant_locale(c,t)))}</p></div>'
+    body=f'<div class="card"><p><b>Status:</b> {esc(r["status"])} · <b>Priority:</b> {esc(r["priority"])} · <b>Category:</b> {esc(r["category"])}</p><p>{esc(r["description"])}</p><p class="muted">Created {esc(r["created_at"])} · SLA target {esc(r["due_at"])}</p></div>'
     if r['status'] in ('Resolved','Closed') and r['assignee_id']:
      rating=c.execute('SELECT stars,comment,created_at FROM ticket_ratings WHERE tenant_id=? AND ticket_id=?',(t,id)).fetchone()
      if rating:body+='<div class="card"><h3>Service rating</h3><p>'+str(rating['stars'])+' / 5 stars · '+esc(rating['comment'])+'</p></div>'
@@ -2539,11 +1766,6 @@ class H(BaseHTTPRequestHandler):
      return self.send(out.getvalue(),ctype='text/csv; charset=utf-8',headers=[('Content-Disposition','attachment; filename="genz_'+dataset+'_report.csv"')])
     body='<div class="card"><form method="get"><label>Report type</label><select name="dataset" onchange="this.form.submit()">'+options([('tickets','Tickets'),('assets','Assets')],dataset)+'</select><h2>Fields to include</h2>'+''.join(f'<label><input style="width:auto" type="checkbox" name="field" value="{key}" {"checked" if (key,label) in selected else ""}> {esc(label)}</label>' for key,label in available)+'<p><button name="format" value="csv">Export CSV</button></p></form></div>'
     return self.page('Custom Reports',body,u)
-   if path.path=='/audit-logs/export':
-     if role!='admin':return self.denied('Audit Logs')
-     prune_audit(c,t);_out=io.StringIO();_w=csv.writer(_out);_w.writerow(['id','actor','action','object_type','object_id','at'])
-     for _r in c.execute('SELECT d.id,u.username,d.action,d.object_type,d.object_id,d.at FROM audit_details d JOIN users u ON u.id=d.actor_id WHERE d.tenant_id=? ORDER BY d.id',(t,)).fetchall():_w.writerow(list(_r))
-     return self.send(_out.getvalue().encode('utf-8-sig'),200,ctype='text/csv; charset=utf-8',headers=[('Content-Disposition','attachment; filename="audit-log.csv"')])
    if path.path=='/audit-logs':
     if role!='admin':return self.denied('Audit Logs')
     rows=c.execute('SELECT d.*,u.username FROM audit_details d JOIN users u ON u.id=d.actor_id WHERE d.tenant_id=? ORDER BY d.id DESC LIMIT 200',(t,)).fetchall()
@@ -2563,7 +1785,6 @@ class H(BaseHTTPRequestHandler):
     elif _ev.get('type') in ('checkout.session.expired','payment_intent.payment_failed') and _code:
      with registry_conn() as _rc:_rc.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) SELECT id,?,?,? FROM tenants WHERE code=?',('signup_payment_failed',_ev.get('type'),now(),_code))
     return self.send('ok',200,ctype='text/plain')
-  if path.startswith('/api/v1/'):return self._api_post(path)
   try:f=self.form()
   except:return self.send('Bad request',400)
   if path=='/tenant-activate':
@@ -2575,7 +1796,6 @@ class H(BaseHTTPRequestHandler):
     c.execute('BEGIN IMMEDIATE')
     r=c.execute('SELECT * FROM tenant_invitations WHERE token_hash=? AND used_at IS NULL AND expires_at>?',(digest,int(time.time()))).fetchone()
     if not r:return self.send('Invalid or expired invitation',400)
-    if len(pw)<org_setting_int(c,r['tenant_id'],'password_min_length',12):return self.send('Password is shorter than your organization policy',400)
     c.execute('UPDATE users SET password=?,active=1 WHERE id=? AND tenant_id=?',(hashpw(pw),r['user_id'],r['tenant_id']))
     c.execute('UPDATE tenant_invitations SET used_at=? WHERE id=?',(int(time.time()),r['id']))
     c.execute('UPDATE tenant_invitations SET used_at=? WHERE tenant_id=? AND user_id=? AND used_at IS NULL',(int(time.time()),r['tenant_id'],r['user_id']))
@@ -2614,7 +1834,6 @@ class H(BaseHTTPRequestHandler):
     c.execute('BEGIN IMMEDIATE')
     r=c.execute('SELECT * FROM email_reset_tokens WHERE token_hash=? AND used_at IS NULL AND expires_at>?',(digest,current)).fetchone()
     if not r:return self.page('Reset link expired','<p>Invalid or expired reset link.</p><a href="/forgot-password">Request another link</a>')
-    if len(pw)<org_setting_int(c,r['tenant_id'],'password_min_length',12):return self.send('Password is shorter than your organization policy',400)
     c.execute('UPDATE users SET password=? WHERE id=? AND tenant_id=?',(hashpw(pw),r['user_id'],r['tenant_id']))
     c.execute('UPDATE email_reset_tokens SET used_at=? WHERE user_id=? AND tenant_id=? AND used_at IS NULL',(current,r['user_id'],r['tenant_id']))
     c.execute('INSERT INTO audit_details(tenant_id,actor_id,action,object_type,object_id,before_json,after_json,at) VALUES(?,?,?,?,?,?,?,?)',(r['tenant_id'],r['user_id'],'password_reset','user',r['user_id'],'{}','{}',now()))
@@ -2634,7 +1853,7 @@ class H(BaseHTTPRequestHandler):
    if _mfa:
     pending=create_session(r['id'],-r['tenant_id'],300);return self.page('Two-factor authentication','<div class="card" style="max-width:470px;margin:30px auto"><h2>Check your authenticator</h2><p>Enter the 6-digit code (or a recovery code).</p><form method="post" action="/login/mfa"><input type="hidden" name="pending" value="'+esc(pending)+'"><label>Code</label><input name="code" required autocomplete="one-time-code"><p><button>Verify</button></p></form></div>')
    with conn() as audit_conn:audit_conn.execute('INSERT INTO audit_details(tenant_id,actor_id,action,object_type,object_id,before_json,after_json,at) VALUES(?,?,?,?,?,?,?,?)',(r['tenant_id'],r['id'],'login','session',r['id'],'{}','{}',now()))
-   sid=create_session(r['id'],r['tenant_id'],ttl=org_setting_int(conn(),r['tenant_id'],'session_hours',8)*3600);return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
+   sid=create_session(r['id'],r['tenant_id']);return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
   if path=='/login/mfa':
     pending=(f.get('pending') or '');prow=get_session(pending)
 
@@ -2666,7 +1885,7 @@ class H(BaseHTTPRequestHandler):
 
     LOGIN_FAILS.pop(_mkey,None);delete_session(pending)
 
-    sid=create_session(_uid,_tid,ttl=org_setting_int(conn(),_tid,'session_hours',8)*3600);return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
+    sid=create_session(_uid,_tid);return self.redirect('/',[('Set-Cookie',f'sid={sid}; HttpOnly; SameSite=Lax; Path=/'+secure_cookie())])
 
   if path=='/signup':
     if not signup_enabled():return self.send('Registration is closed',403)
@@ -2801,39 +2020,10 @@ class H(BaseHTTPRequestHandler):
     if not item:return self.send('Announcement unavailable',404)
     c.execute('INSERT OR IGNORE INTO announcement_reads(announcement_id,user_id,read_at) VALUES(?,?,?)',(item['id'],u['id'],now()))
     return self.redirect('/announcements')
-   if path=='/users/erase':
-     if role!='admin':return self.denied('User Administration')
-     _target=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=?',(f.get('id'),t)).fetchone()
-     if not _target:return self.send('Not found',404)
-     if _target['id']==u['id']:return self.send('Cannot erase your own account',400)
-     if (f.get('confirm_username') or '').strip()!=_target['username']:return self.send('Type the username exactly to confirm erasure',400)
-     if _target['role']=='admin' and _target['active'] and c.execute("SELECT count(*) FROM users WHERE tenant_id=? AND role='admin' AND active=1",(t,)).fetchone()[0]<=1:return self.send('Cannot erase the last active administrator',400)
-     c.execute('UPDATE users SET username=?,password=?,active=0,recovery_email=NULL,email_verified=0,totp_secret=NULL,totp_enabled=0,recovery_codes=NULL WHERE id=? AND tenant_id=?',(f'deleted-user-{_target["id"]}',hashpw(secrets.token_urlsafe(32)),_target['id'],t))
-     with registry_conn() as _rc:_rc.execute('DELETE FROM memberships WHERE tenant_id=? AND user_id=?',(t,_target['id']))
-     revoke_user_sessions(_target['id'],t);self.audit_change(c,u,'erase','user',_target['id'],{'username':_target['username']},{'username':f'deleted-user-{_target["id"]}'});return self.redirect('/users')
-   if path=='/api-tokens/create':
-     if role!='admin':return self.denied('API Tokens')
-     _name=(f.get('name') or '').strip()[:80];_scope=f.get('scopes') if f.get('scopes') in ('read','write') else 'read'
-     if not _name:return self.send('Name required',400)
-     _tok=secrets.token_urlsafe(32);c.execute('INSERT INTO api_tokens(tenant_id,user_id,name,token_hash,scopes,created_at) VALUES(?,?,?,?,?,?)',(t,u['id'],_name,hashlib.sha256(_tok.encode()).hexdigest(),_scope,now()));self.audit_change(c,u,'create','api_token',0,{},{'name':_name,'scopes':_scope});return self.page('API token created','<div class="card"><h2>API token created</h2><p>Copy it now — it will not be shown again:</p><p><code>'+esc(_tok)+'</code></p><p><a href="/api-tokens">Back to API tokens</a></p></div>',u)
-   if path=='/api-tokens/revoke':
-     if role!='admin':return self.denied('API Tokens')
-     c.execute('UPDATE api_tokens SET revoked_at=? WHERE id=? AND tenant_id=? AND revoked_at IS NULL',(now(),f.get('id'),t));self.audit_change(c,u,'revoke','api_token',int(f.get('id') or 0) or 0,{},{'revoked':True});return self.redirect('/api-tokens')
-   if path=='/webhooks/create':
-     if role!='admin':return self.denied('Webhooks')
-     _url=(f.get('url') or '').strip()[:500];_evs=f.get('event') or []
-     if isinstance(_evs,str):_evs=[_evs]
-     _evs=[e for e in _evs if e in ('ticket.created','ticket.updated','comment.added','asset.created')]
-     if not _url.startswith('https://') and not _url.startswith('http://127.0.0.1'):return self.send('Webhook URL must use https',400)
-     if not _evs:return self.send('Select at least one event',400)
-     _sec=secrets.token_urlsafe(32);c.execute('INSERT INTO webhooks(tenant_id,url,events,secret,active,created_at) VALUES(?,?,?,?,1,?)',(t,_url,json.dumps(_evs),_sec,now()));self.audit_change(c,u,'create','webhook',0,{},{'url':_url,'events':_evs});return self.page('Webhook created','<div class="card"><h2>Webhook created</h2><p>Signing secret (shown once):</p><p><code>'+esc(_sec)+'</code></p><p><a href="/webhooks">Back to webhooks</a></p></div>',u)
-   if path=='/webhooks/delete':
-     if role!='admin':return self.denied('Webhooks')
-     c.execute('DELETE FROM webhooks WHERE id=? AND tenant_id=?',(f.get('id'),t));self.audit_change(c,u,'delete','webhook',int(f.get('id') or 0) or 0,{},{'deleted':True});return self.redirect('/webhooks')
    if path=='/users/update':
     if role!='admin':return self.denied('User Administration')
     target=c.execute('SELECT * FROM users WHERE id=? AND tenant_id=?',(f.get('id'),t)).fetchone();username=f.get('username','').strip()[:50];newrole=f.get('role');active=f.get('active');pw=f.get('password','');email=(f.get('recovery_email') or '').strip().lower()[:254];verified=int(bool(email) and f.get('email_verified')=='1')
-    if not target or not username or newrole not in USER_ROLES or active not in ('0','1') or (pw and len(pw)<org_setting_int(c,t,'password_min_length',12)):return self.send('Invalid user fields',400)
+    if not target or not username or newrole not in USER_ROLES or active not in ('0','1') or (pw and len(pw)<12):return self.send('Invalid user fields',400)
     if target['id']==u['id'] and (active=='0' or newrole!='admin'):return self.send('Cannot disable or demote your current admin session',400)
     try:c.execute('UPDATE users SET username=?,role=?,active=?,password=?,recovery_email=?,email_verified=? WHERE id=? AND tenant_id=?',(username,newrole,int(active),hashpw(pw) if pw else target['password'],email or None,verified,target['id'],t))
     except INTEGRITY_ERRORS:return self.send('Username already exists',409)
@@ -3114,19 +2304,10 @@ class H(BaseHTTPRequestHandler):
     c.execute('UPDATE assets SET name=?,kind=?,location=?,condition=?,status=?,issued_to=?,issue_date=?,return_date=? WHERE id=? AND tenant_id=?',(*after.values(),a['id'],t))
     c.execute('INSERT INTO asset_movements(tenant_id,asset_id,actor_id,old_status,new_status,issued_to,issue_date,return_date,condition,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(t,a['id'],u['id'],a['status'],status,recipient,issue,returned,condition,f.get('notes','')[:1000],now()))
     self.audit_change(c,u,'update','asset',a['id'],before,after);return self.redirect('/assets/'+str(a['id']))
-   if path=='/settings/erase-tenant':
-     if role!='admin':return self.denied('Organization erasure')
-     with registry_conn() as _rc:_trow=_rc.execute('SELECT code FROM tenants WHERE id=?',(t,)).fetchone()
-     if not _trow or (f.get('confirm_code') or '').strip().lower()!=_trow['code']:return self.send('Organization code confirmation does not match',400)
-     _me=c.execute('SELECT password FROM users WHERE id=? AND tenant_id=?',(u['id'],t)).fetchone()
-     if not _me or not check(f.get('password',''),_me['password']):return self.send('Current password is incorrect',403)
-     erase_tenant(t);return self.redirect('/login')
    if path=='/settings' and role=='admin':
     name=f.get('display_name','').strip()[:160]
     if not name:return self.send('Name required',400)
-    _loc=tenant_locale(c,t);_lang=f.get('language') if f.get('language') in LOCALES else _loc['language'];_tz=f.get('timezone') if f.get('timezone') in TIMEZONES else _loc['timezone'];_cur=f.get('currency') if f.get('currency') in CURRENCIES else _loc['currency'];_df=f.get('date_format') if f.get('date_format') in DATE_FORMATS else _loc['date_format']
-    _sess=int(f.get('session_hours') or 8) if str(f.get('session_hours') or '') in ('4','8','12','24') else org_setting_int(c,t,'session_hours',8);_pwmin=int(f.get('password_min_length') or 12) if str(f.get('password_min_length') or '') in ('8','10','12','14') else org_setting_int(c,t,'password_min_length',12);_ret=int(f.get('audit_retention_days') or 365) if str(f.get('audit_retention_days') or '') in ('0','90','365','1095') else org_setting_int(c,t,'audit_retention_days',365)
-    c.execute('UPDATE organization_settings SET display_name=?,industry=?,approval_required=?,language=?,timezone=?,currency=?,date_format=?,session_hours=?,password_min_length=?,audit_retention_days=? WHERE tenant_id=?',(name,f.get('industry','General')[:80],1 if f.get('approval_required')=='1' else 0,_lang,_tz,_cur,_df,_sess,_pwmin,_ret,t));prune_audit(c,t);self.audit_change(c,u,'update','settings',t,{}, {'display_name':name,'industry':f.get('industry','General'),'approval_required':f.get('approval_required')});return self.redirect('/settings')
+    c.execute('UPDATE organization_settings SET display_name=?,industry=?,approval_required=? WHERE tenant_id=?',(name,f.get('industry','General')[:80],1 if f.get('approval_required')=='1' else 0,t));self.audit_change(c,u,'update','settings',t,{}, {'display_name':name,'industry':f.get('industry','General'),'approval_required':f.get('approval_required')});return self.redirect('/settings')
    if path.startswith('/asset-clearance/'):
     if role!='admin':return self.denied('Asset clearance configuration')
     clearance_schema(c)
@@ -3151,7 +2332,7 @@ class H(BaseHTTPRequestHandler):
     return self.redirect('/asset-clearance')
    if path=='/users' and role=='admin':
     username=f.get('username','').strip()[:50];pw=f.get('password','');newrole=f.get('role')
-    if not username or len(pw)<org_setting_int(c,t,'password_min_length',12) or newrole not in USER_ROLES:return self.send('Invalid user fields',400)
+    if not username or len(pw)<12 or newrole not in USER_ROLES:return self.send('Invalid user fields',400)
     _lm=plan_limit_message(c,t,'users')
     if _lm:return self.send(_lm,403)
     try:id=c.execute('INSERT INTO users(tenant_id,username,role,password) VALUES(?,?,?,?)',(t,username,newrole,hashpw(pw))).lastrowid
@@ -3262,16 +2443,10 @@ class H(BaseHTTPRequestHandler):
      approval_flow_schema(c)
      policy_check=c.execute('SELECT approvers_json FROM service_approval_policy WHERE tenant_id=? AND service_id=?',(t,sid)).fetchone()
      if policy_check and u['id'] in json.loads(policy_check['approvers_json']):return self.send('Requester cannot be an assigned approver for this service. Contact an administrator.',403)
-    service_sla_schema(c)
-    sla=c.execute('SELECT target_hours FROM service_sla_targets WHERE tenant_id=? AND service_id=? AND priority=?',(t,sid,priority)).fetchone()
-    target_hours=int(sla['target_hours']) if sla else industry_pack(tenant_industry(c,t))['sla_hours'][priority]
-    due=(datetime.now(timezone.utc)+timedelta(hours=target_hours)).isoformat(timespec='seconds')
+    due=(datetime.now(timezone.utc)+timedelta(hours={'Low':72,'Medium':24,'High':8,'Critical':2}[priority])).isoformat(timespec='seconds')
     description=details+'\n'+ '\n'.join(k+': '+v for k,v in answers.items())
     ticket_id=c.execute('INSERT INTO tickets(tenant_id,title,description,category,priority,status,requester_id,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?)',(t,item['service_name'],description[:4000],'General',priority,'Pending' if requires else 'New',u['id'],now(),now(),due)).lastrowid
     c.execute('INSERT INTO service_request_links(tenant_id,ticket_id,service_id,answers_json,created_at) VALUES(?,?,?,?,?)',(t,ticket_id,sid,json.dumps(answers),now()))
-    service_sla_schema(c)
-    due=(datetime.now(timezone.utc)+timedelta(hours=target_hours)).isoformat(timespec='seconds')
-    c.execute('INSERT INTO ticket_sla_snapshots(tenant_id,ticket_id,service_id,target_hours,due_at,policy_source,created_at) VALUES(?,?,?,?,?,?,?)',(t,ticket_id,sid,target_hours,due,'service' if sla else 'default',now()))
     if not requires:activate_fulfilment(c,t,ticket_id)
     if requires:
      c.execute('INSERT INTO approvals(tenant_id,ticket_id) VALUES(?,?)',(t,ticket_id))
@@ -3354,83 +2529,11 @@ class H(BaseHTTPRequestHandler):
    if path=='/tickets/new':
     title=f.get('title','').strip()[:160]
     if not title:return self.send('Title required',400)
-    priority=f.get('priority','Medium');priority=priority if priority in ['Low','Medium','High','Critical'] else 'Medium';cat=f.get('category','General');cat=cat if cat in pack_categories(tenant_industry(c,t)) else 'General'
+    priority=f.get('priority','Medium');priority=priority if priority in ['Low','Medium','High','Critical'] else 'Medium';cat=f.get('category','General');cat=cat if cat in ['General','Hardware','Software','Network','ERP','POS','Access','Security','Offboarding'] else 'General'
     asset=f.get('asset_id') or None
     if asset and not c.execute("SELECT 1 FROM assets WHERE id=? AND tenant_id=? AND status='Active'",(asset,t)).fetchone():return self.send('Asset not approved or invalid',400)
-    target_hours=industry_pack(tenant_industry(c,t))['sla_hours'][priority];due=(datetime.now(timezone.utc)+timedelta(hours=target_hours)).isoformat(timespec='seconds')
-    id=c.execute('INSERT INTO tickets(tenant_id,title,description,category,priority,requester_id,asset_id,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?)',(t,title,f.get('description','')[:4000],cat,priority,u['id'],asset,now(),now(),due)).lastrowid
-    service_sla_schema(c)
-    c.execute('INSERT INTO ticket_sla_snapshots(tenant_id,ticket_id,service_id,target_hours,due_at,policy_source,created_at) VALUES(?,?,?,?,?,?,?)',(t,id,None,target_hours,due,'default',now()))
-    self.audit_change(c,u,'create','ticket',id,{}, {'title':title,'priority':priority,'category':cat});emit_event(c,t,'ticket.created',{'event':'ticket.created','ticket_id':id,'title':title,'priority':priority,'status':'New','requester_id':u['id']});return self.redirect('/tickets/'+str(id))
-   if path=='/ticket-sla/pauses/start':
-    if role!='admin':return self.denied('SLA Pause')
-    sla_exception_schema(c);sla_pause_schema(c)
-    r=c.execute("SELECT e.*,k.status FROM sla_exception_requests e JOIN tickets k ON k.id=e.ticket_id AND k.tenant_id=e.tenant_id WHERE e.id=? AND e.tenant_id=? AND e.state='Approved'",(f.get('exception_id'),t)).fetchone()
-    if not r:return self.send('Approved exception not found',404)
-    if r['status'] in ('Resolved','Closed'):return self.send('Cannot pause resolved or closed ticket',400)
-    if c.execute('SELECT 1 FROM sla_pause_intervals WHERE tenant_id=? AND ticket_id=? AND ended_at IS NULL',(t,r['ticket_id'])).fetchone():return self.send('Ticket already paused',409)
-    reason=f.get('reason','').strip()[:1000]
-    if not reason:return self.send('Reason required',400)
-    c.execute('INSERT INTO sla_pause_intervals(tenant_id,ticket_id,exception_id,started_at,started_by,reason) VALUES(?,?,?,?,?,?)',(t,r['ticket_id'],r['id'],now(),u['id'],reason))
-    self.audit_change(c,u,'sla_pause_started','ticket',r['ticket_id'],{}, {'exception_id':r['id'],'reason':reason})
-    return self.redirect('/ticket-sla/pauses')
-   if path=='/ticket-sla/pauses/resume':
-    if role!='admin':return self.denied('SLA Resume')
-    sla_pause_schema(c)
-    r=c.execute('SELECT * FROM sla_pause_intervals WHERE id=? AND tenant_id=? AND ended_at IS NULL',(f.get('id'),t)).fetchone()
-    if not r:return self.send('Active pause not found',404)
-    updated=c.execute('UPDATE sla_pause_intervals SET ended_at=?,ended_by=? WHERE id=? AND tenant_id=? AND ended_at IS NULL',(now(),u['id'],r['id'],t))
-    if updated.rowcount!=1:return self.send('Pause already ended',409)
-    self.audit_change(c,u,'sla_pause_resumed','ticket',r['ticket_id'],{}, {'pause_id':r['id'],'deadline_rule':'effective deadline includes recorded pause intervals'})
-    return self.redirect('/ticket-sla/pauses')
-   if path=='/ticket-sla/exceptions/request':
-    if not self.can(c,u,'ticket.manage'):return self.denied('SLA Exceptions')
-    sla_exception_schema(c)
-    try:ticket_id=int(f.get('ticket_id','0'))
-    except (ValueError,TypeError):return self.send('Invalid ticket ID',400)
-    reason=f.get('reason','').strip()[:1000]
-    if not reason:return self.send('Reason required',400)
-    if not c.execute('SELECT 1 FROM tickets WHERE id=? AND tenant_id=?',(ticket_id,t)).fetchone():return self.denied('SLA Exceptions')
-    c.execute('INSERT INTO sla_exception_requests(tenant_id,ticket_id,requested_by,reason,requested_at) VALUES(?,?,?,?,?)',(t,ticket_id,u['id'],reason,now()))
-    self.audit_change(c,u,'sla_exception_requested','ticket',ticket_id,{}, {'reason':reason})
-    return self.redirect('/ticket-sla/exceptions')
-   if path=='/ticket-sla/exceptions/decide':
-    if role!='admin':return self.denied('SLA Exceptions')
-    sla_exception_schema(c)
-    r=c.execute("SELECT * FROM sla_exception_requests WHERE id=? AND tenant_id=? AND state='Pending'",(f.get('id'),t)).fetchone()
-    if not r:return self.send('Pending request not found',404)
-    if r['requested_by']==u['id']:return self.denied('Self approval')
-    decision=f.get('decision','');reason=f.get('reason','').strip()[:1000]
-    if decision not in ('Approved','Rejected') or not reason:return self.send('Valid decision and reason required',400)
-    changed=c.execute("UPDATE sla_exception_requests SET state=?,decided_by=?,decided_at=?,decision_reason=? WHERE id=? AND tenant_id=? AND state='Pending'",(decision,u['id'],now(),reason,r['id'],t))
-    if changed.rowcount!=1:return self.send('Request already processed',409)
-    self.audit_change(c,u,'sla_exception_'+decision.lower(),'ticket',r['ticket_id'],{'state':'Pending'},{'state':decision,'reason':reason})
-    return self.redirect('/ticket-sla/exceptions')
-   if path=='/ticket-sla/service-targets':
-    if role!='admin':return self.denied('Service SLA Targets')
-    service_sla_schema(c)
-    try:sid=int(f.get('service_id','0'));hours=int(f.get('hours','0'))
-    except (TypeError,ValueError):return self.send('Invalid service or hours',400)
-    priority=f.get('priority','')
-    if priority not in ('Low','Medium','High','Critical') or not 1<=hours<=8760:return self.send('Invalid target',400)
-    if not c.execute('SELECT 1 FROM service_catalogue WHERE tenant_id=? AND id=?',(t,sid)).fetchone():return self.denied('Service SLA Targets')
-    c.execute('INSERT INTO service_sla_targets(tenant_id,service_id,priority,target_hours,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(tenant_id,service_id,priority) DO UPDATE SET target_hours=excluded.target_hours,updated_at=excluded.updated_at',(t,sid,priority,hours,now()))
-    self.audit_change(c,u,'service_sla_target_update','service',sid,{}, {'priority':priority,'target_hours':hours})
-    return self.redirect('/ticket-sla/service-targets')
-   if path=='/ticket-sla/policy':
-    if role!='admin':return self.denied('SLA policy')
-    priority=f.get('priority','')
-    try:hours=int(f.get('hours',''))
-    except (ValueError,TypeError):return self.send('Invalid warning hours',400)
-    if priority not in ('Low','Medium','High','Critical') or not 1<=hours<=168:return self.send('Invalid SLA policy',400)
-    ticket_sla_schema(c)
-    c.execute('INSERT INTO ticket_sla_policies(tenant_id,priority,warning_hours) VALUES(?,?,?) ON CONFLICT(tenant_id,priority) DO UPDATE SET warning_hours=excluded.warning_hours',(t,priority,hours))
-    self.audit_change(c,u,'sla_policy_update','sla_policy',0,{}, {'priority':priority,'warning_hours':hours})
-    return self.redirect('/ticket-sla')
-   if path=='/ticket-sla/scan':
-    if role!='admin':return self.denied('SLA notification scan')
-    count=ticket_sla_scan(c,t)
-    return self.page('SLA scan completed','<div class="card"><p>New notifications: '+str(count)+'</p><a href="/ticket-sla">Return to SLA dashboard</a></div>',u)
+    due=(datetime.now(timezone.utc)+timedelta(hours={'Low':72,'Medium':24,'High':8,'Critical':2}[priority])).isoformat(timespec='seconds')
+    id=c.execute('INSERT INTO tickets(tenant_id,title,description,category,priority,requester_id,asset_id,created_at,updated_at,due_at) VALUES(?,?,?,?,?,?,?,?,?,?)',(t,title,f.get('description','')[:4000],cat,priority,u['id'],asset,now(),now(),due)).lastrowid;self.audit_change(c,u,'create','ticket',id,{}, {'title':title,'priority':priority,'category':cat});return self.redirect('/tickets/'+str(id))
    if path=='/tickets/bulk':
     if not self.can(c,u,'ticket.manage'):return self.denied('Bulk Ticket Management')
     ids=f.get('selected',[])
@@ -3438,58 +2541,17 @@ class H(BaseHTTPRequestHandler):
     if not ids or len(ids)>50 or any(not str(x).isdigit() for x in ids):return self.send('Select 1 to 50 valid tickets',400)
     ids=list(dict.fromkeys(int(x) for x in ids))
     if len(ids)>50:return self.send('Maximum 50 tickets',400)
-    action=f.get('action','');priority=f.get('priority','');assignee=f.get('assignee_id','');new_status=f.get('new_status','')
-    if action not in ('priority','assign','status'):return self.send('Invalid action',400)
-    if action=='status' and new_status not in ('In Progress','Pending'):return self.send('Invalid status',400)
+    action=f.get('action','');priority=f.get('priority','');assignee=f.get('assignee_id','')
+    if action not in ('priority','assign'):return self.send('Invalid action',400)
     if action=='priority' and priority not in ('Low','Medium','High','Critical'):return self.send('Invalid priority',400)
     if action=='assign':
      if role!='admin':return self.denied('Bulk assignment')
      if not assignee.isdigit() or not c.execute("SELECT 1 FROM users WHERE tenant_id=? AND id=? AND active=1 AND role IN ('admin','agent')",(t,int(assignee))).fetchone():return self.send('Invalid agent',400)
-    # Two-stage, session-bound confirmation. Recheck all permissions and states on commit.
-    stage=f.get('stage','preview')
-    if stage not in ('preview','commit'):return self.send('Invalid stage',400)
-    payload=json.dumps([t,u['id'],ids,action,priority,assignee,new_status],separators=(',',':'))
-    signature=hmac.new(self.csrf().encode(),payload.encode(),hashlib.sha256).hexdigest()
-    if stage=='commit' and not hmac.compare_digest(signature,f.get('preview_signature','')):return self.send('Confirmation invalid or changed',403)
-    if stage=='preview':
-     details=[]
-     for tid in ids:
-      r=c.execute('SELECT id,title,status,priority,assignee_id FROM tickets WHERE tenant_id=? AND id=?',(t,tid)).fetchone()
-      reason=''
-      if not r:reason='Ticket unavailable in your organisation'
-      elif r['status'] in ('Resolved','Closed'):reason='Ticket is resolved or closed'
-      elif role!='admin' and r['assignee_id']!=u['id']:reason='Not assigned to you'
-      elif action=='status':
-       if r['status']=='New' and new_status=='Pending':reason='New tickets cannot move directly to Pending'
-       elif r['status']==new_status:reason='Already in target status'
-       elif new_status=='In Progress' and c.execute("SELECT 1 FROM approvals WHERE tenant_id=? AND ticket_id=? AND state='Pending' LIMIT 1",(t,tid)).fetchone():reason='Approval pending'
-      details.append((tid,r,reason))
-     body='<div class="card"><h2>Review bulk changes</h2><p>No records have been changed. Confirm only after reviewing each ticket.</p><table><tr><th>Ticket</th><th>Current status</th><th>Proposed action</th><th>Eligibility</th></tr>'
-     target=priority if action=='priority' else assignee if action=='assign' else new_status
-     for tid,r,reason in details:
-      body+='<tr><td>#'+str(tid)+' '+esc(r['title'] if r else '')+'</td><td>'+esc(r['status'] if r else 'Unavailable')+'</td><td>'+esc(action+' → '+str(target))+'</td><td>'+esc(reason or 'Eligible')+'</td></tr>'
-     body+='</table><form method="post" action="/tickets/bulk">'+self.token()+'<input type="hidden" name="stage" value="commit"><input type="hidden" name="preview_signature" value="'+esc(signature)+'">'
-     for tid in ids:body+='<input type="hidden" name="selected" value="'+str(tid)+'">'
-     for name,value in (('action',action),('priority',priority),('assignee_id',assignee),('new_status',new_status)):
-      body+='<input type="hidden" name="'+name+'" value="'+esc(value)+'">'
-     body+='<button type="submit">Confirm bulk operation</button> <a href="/tickets/bulk">Cancel</a></form></div>'
-     return self.page('Confirm Bulk Ticket Changes',body,u)
-    succeeded=[];skipped=[];rejected=[]
+    succeeded=[];skipped=[]
     for tid in ids:
      r=c.execute('SELECT * FROM tickets WHERE tenant_id=? AND id=?',(t,tid)).fetchone()
      if not r or r['status'] in ('Resolved','Closed') or (role!='admin' and r['assignee_id']!=u['id']):skipped.append(tid);continue
-     if action=='status':
-      # Only active-ticket transitions are supported; do not bypass service approvals.
-      if r['status'] not in ('New','In Progress','Pending') or (r['status']=='New' and new_status=='Pending'):
-       rejected.append(tid);continue
-      pending=c.execute("SELECT 1 FROM approvals WHERE tenant_id=? AND ticket_id=? AND state='Pending' LIMIT 1",(t,tid)).fetchone()
-      if pending and new_status=='In Progress':rejected.append(tid);continue
-      if r['status']==new_status:skipped.append(tid);continue
-      changed=c.execute("UPDATE tickets SET status=?,updated_at=? WHERE tenant_id=? AND id=? AND status=?",(new_status,now(),t,tid,r['status']))
-      if changed.rowcount!=1:rejected.append(tid);continue
-      before={'status':r['status']};after={'status':new_status}
-      c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(t,r['requester_id'],'Ticket #'+str(tid)+' status changed to '+new_status,now(),'/tickets/'+str(tid)))
-     elif action=='priority':
+     if action=='priority':
       c.execute('UPDATE tickets SET priority=?,updated_at=? WHERE tenant_id=? AND id=?',(priority,now(),t,tid))
       before={'priority':r['priority']};after={'priority':priority}
      else:
@@ -3498,9 +2560,7 @@ class H(BaseHTTPRequestHandler):
       if int(assignee)!=r['assignee_id']:
        c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(t,int(assignee),'Ticket #'+str(tid)+' assigned to you',now(),'/tickets/'+str(tid)))
      self.audit_change(c,u,'bulk_'+action,'ticket',tid,before,after);succeeded.append(tid)
-    bulk_history_schema(c)
-    c.execute('INSERT INTO ticket_bulk_batches(tenant_id,actor_id,action,parameters_json,selected_json,succeeded_json,skipped_json,rejected_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)',(t,u['id'],action,json.dumps({'priority':priority,'assignee_id':assignee,'status':new_status}),json.dumps(ids),json.dumps(succeeded),json.dumps(skipped),json.dumps(rejected),now()))
-    summary='Updated: '+', '.join(map(str,succeeded))+'; skipped: '+', '.join(map(str,skipped))+'; rejected: '+', '.join(map(str,rejected))
+    summary='Updated: '+', '.join(map(str,succeeded))+'; skipped: '+', '.join(map(str,skipped))
     return self.page('Bulk Ticket Results','<div class="card"><p>'+esc(summary)+'</p><a href="/tickets/bulk">Return to bulk management</a></div>',u)
    if path=='/tickets/reopen':
     r=c.execute('SELECT * FROM tickets WHERE id=? AND tenant_id=?',(f.get('id'),t)).fetchone()
@@ -3512,9 +2572,6 @@ class H(BaseHTTPRequestHandler):
     ticket_lifecycle_schema(c)
     changed=c.execute("UPDATE tickets SET status='In Progress',updated_at=? WHERE id=? AND tenant_id=? AND status='Resolved'",(now(),r['id'],t))
     if changed.rowcount!=1:return self.send('Ticket state changed; please refresh',409)
-    ticket_resolution_history_schema(c)
-    previous=c.execute('SELECT resolved_at FROM ticket_resolutions WHERE tenant_id=? AND ticket_id=?',(t,r['id'])).fetchone()
-    c.execute('INSERT INTO ticket_resolution_history(tenant_id,ticket_id,event_type,event_at,actor_id,reason,previous_resolved_at) VALUES(?,?,?,?,?,?,?)',(t,r['id'],'reopened',now(),u['id'],reason,previous['resolved_at'] if previous else None))
     c.execute('DELETE FROM ticket_resolutions WHERE tenant_id=? AND ticket_id=?',(t,r['id']))
     c.execute('INSERT INTO comments(ticket_id,author_id,body,internal,created_at) VALUES(?,?,?,?,?)',(r['id'],u['id'],'Ticket reopened: '+reason,0,now()))
     self.audit_change(c,u,'reopen','ticket',r['id'],{'status':'Resolved'},{'status':'In Progress','reason':reason})
@@ -3543,21 +2600,19 @@ class H(BaseHTTPRequestHandler):
      c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(t,assignee,'Ticket #'+str(r['id'])+' assigned to you: '+r['title'],now(),'/tickets/'+str(r['id'])))
     ticket_lifecycle_schema(c)
     if status=='Resolved' and r['status']!='Resolved':
-     ticket_resolution_history_schema(c)
-     c.execute('INSERT INTO ticket_resolution_history(tenant_id,ticket_id,event_type,event_at,actor_id,reason,previous_resolved_at) VALUES(?,?,?,?,?,?,?)',(t,r['id'],'resolved',now(),u['id'],None,None))
      c.execute('INSERT INTO ticket_resolutions(tenant_id,ticket_id,resolved_at,resolved_by,closed_at) VALUES(?,?,?,?,NULL) ON CONFLICT(tenant_id,ticket_id) DO UPDATE SET resolved_at=excluded.resolved_at,resolved_by=excluded.resolved_by,closed_at=NULL',(t,r['id'],now(),u['id']))
      c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(t,r['requester_id'],'Ticket #'+str(r['id'])+' resolved. You can rate the agent before or after automatic closure.',now(),'/tickets/'+str(r['id'])))
     elif status not in ('Resolved','Closed') and r['status'] in ('Resolved','Closed'):
      c.execute('DELETE FROM ticket_resolutions WHERE tenant_id=? AND ticket_id=?',(t,r['id']))
     elif status=='Closed':
      c.execute('UPDATE ticket_resolutions SET closed_at=? WHERE tenant_id=? AND ticket_id=?',(now(),t,r['id']))
-    c.execute('UPDATE tickets SET status=?,assignee_id=?,updated_at=? WHERE id=? AND tenant_id=?',(status,assignee,now(),r['id'],t));queue_email(c,t,assignee or r['assignee_id'],'Genz ITSM: Ticket #'+str(r['id'])+' is '+status,'Ticket #'+str(r['id'])+' status changed to '+status+'. Sign in to Genz ITSM to view it.');emit_event(c,t,'ticket.updated',{'event':'ticket.updated','ticket_id':r['id'],'status':status,'assignee_id':assignee});self.audit_change(c,u,'update','ticket',r['id'],{'status':r['status'],'assignee_id':r['assignee_id']},{'status':status,'assignee_id':assignee});return self.redirect('/tickets/'+str(r['id']))
+    c.execute('UPDATE tickets SET status=?,assignee_id=?,updated_at=? WHERE id=? AND tenant_id=?',(status,assignee,now(),r['id'],t));queue_email(c,t,assignee or r['assignee_id'],'Genz ITSM: Ticket #'+str(r['id'])+' is '+status,'Ticket #'+str(r['id'])+' status changed to '+status+'. Sign in to Genz ITSM to view it.');self.audit_change(c,u,'update','ticket',r['id'],{'status':r['status'],'assignee_id':r['assignee_id']},{'status':status,'assignee_id':assignee});return self.redirect('/tickets/'+str(r['id']))
    if path=='/comments':
     r=c.execute('SELECT * FROM tickets WHERE id=? AND tenant_id=?',(f.get('ticket_id'),t)).fetchone()
     if not r or (role=='requester' and r['requester_id']!=u['id']):return self.send('Not found',404)
     body=f.get('body','').strip()[:4000]
     if not body:return self.send('Comment required',400)
-    c.execute('INSERT INTO comments(ticket_id,author_id,body,internal,created_at) VALUES(?,?,?,?,?)',(r['id'],u['id'],body,int(role!='requester' and f.get('internal')=='1'),now()));self.audit_change(c,u,'comment','ticket',r['id'],{}, {'comment_added':True});queue_email(c,t,(r['requester_id'] if role!='requester' and f.get('internal')!='1' else (r['assignee_id'] if role=='requester' else None)),'Genz ITSM: New comment on ticket #'+str(r['id']),'There is a new comment on your ticket. Sign in to Genz ITSM to view it.');emit_event(c,t,'comment.added',{'event':'comment.added','ticket_id':r['id'],'actor_id':u['id']});return self.redirect('/tickets/'+str(r['id']))
+    c.execute('INSERT INTO comments(ticket_id,author_id,body,internal,created_at) VALUES(?,?,?,?,?)',(r['id'],u['id'],body,int(role!='requester' and f.get('internal')=='1'),now()));self.audit_change(c,u,'comment','ticket',r['id'],{}, {'comment_added':True});queue_email(c,t,(r['requester_id'] if role!='requester' and f.get('internal')!='1' else (r['assignee_id'] if role=='requester' else None)),'Genz ITSM: New comment on ticket #'+str(r['id']),'There is a new comment on your ticket. Sign in to Genz ITSM to view it.');return self.redirect('/tickets/'+str(r['id']))
    if path=='/assets' and role!='requester':
     tag=f.get('tag','').strip()[:40];name=f.get('name','').strip()[:160]
     if not tag or not name:return self.send('Tag and name required',400)
@@ -3575,7 +2630,7 @@ class H(BaseHTTPRequestHandler):
       c.execute('INSERT INTO asset_approvals(tenant_id,asset_id,requested_by,created_at) VALUES(?,?,?,?)',(t,id,u['id'],now()))
       for admin in c.execute("SELECT id FROM users WHERE tenant_id=? AND role='admin' AND id<>?",(t,u['id'])).fetchall():c.execute('INSERT INTO notifications(tenant_id,user_id,message,created_at,target_url) VALUES(?,?,?,?,?)',(t,admin['id'],'Asset '+tag+' requires approval',now(),'/asset-approvals'))
     except INTEGRITY_ERRORS:return self.send('Asset tag already exists',409)
-    self.audit_change(c,u,'create_approved_override' if f.get('skip_approval')=='1' and self.can(c,u,'asset.approval_bypass') else 'create','asset',id,{}, {'tag':tag,'name':name,'kind':kind,'location':location,'condition':condition,'status':'Pending Approval' if pending else 'Active'});emit_event(c,t,'asset.created',{'event':'asset.created','asset_id':id,'tag':tag,'status':'Pending Approval' if pending else 'Active'});return self.redirect('/assets')
+    self.audit_change(c,u,'create_approved_override' if f.get('skip_approval')=='1' and self.can(c,u,'asset.approval_bypass') else 'create','asset',id,{}, {'tag':tag,'name':name,'kind':kind,'location':location,'condition':condition,'status':'Pending Approval' if pending else 'Active'});return self.redirect('/assets')
    if path=='/approvals/request' and role!='requester':
     r=c.execute('SELECT id FROM tickets WHERE id=? AND tenant_id=?',(f.get('ticket_id'),t)).fetchone()
     if not r:return self.send('Not found',404)
@@ -3654,6 +2709,6 @@ class H(BaseHTTPRequestHandler):
      c.execute('UPDATE approvals SET state=?,decided_by=?,decided_at=? WHERE id=?',(state,u['id'],now(),r['id']));self.audit_change(c,u,state,'approval',r['id'],{'state':'Pending'},{'state':state});return self.redirect('/approvals')
   self.send('Forbidden',403)
 if __name__=='__main__':
- init_registry();init();_migrate_tenants();_mfa_startup_warning();
+ init_registry();init();_migrate_tenants();
  if os.environ.get('GENZ_APPROVAL_SCHEDULER','1')=='1':threading.Thread(target=approval_scheduler_worker,daemon=True,name='genz-approval-scheduler').start()
  print('Genz ITSM v0.8 at http://127.0.0.1:8080');ThreadingHTTPServer((os.environ.get('GENZ_BIND_HOST','127.0.0.1'),int(os.environ.get('GENZ_PORT','8080'))),H).serve_forever()

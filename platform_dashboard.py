@@ -63,34 +63,8 @@ class H(BaseHTTPRequestHandler):
   except:return None
  def csrf(self):return '<input type="hidden" name="csrf" value="'+esc(self.session()[0])+'">'
  def page(self,title,body):
-  css='''<style>*{box-sizing:border-box}body{margin:0;background:#2c5e96;color:#11233c;font:15px system-ui}header{background:linear-gradient(110deg,#101f39,#2a5d90);color:white;padding:20px 5%;display:flex;justify-content:space-between}header a{color:white}main{max-width:1200px;margin:auto;padding:28px 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 22px #1235a018;margin:16px 0}.metric{font-size:29px;font-weight:800;color:#285889}label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:11px;border:1px solid #aabdd4;border-radius:9px}button{border:0;background:#2c5d96;color:white;padding:10px 15px;border-radius:9px;cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px;text-align:left;border-bottom:1px solid #e2eaf3}th{background:#2c5896}.scroll{overflow:auto}.actions{display:flex;gap:6px;align-items:center}.actions select{width:auto}.actions form{display:flex;gap:5px}.hint{color:#567}.metric-link{display:block;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}.metric-link:hover{transform:translateY(-4px);box-shadow:0 14px 28px #075bc033}.metric-link:focus-visible{outline:3px solid #2c7c96;outline-offset:3px}
-header{background:#ffffff;color:#0f172a;border-bottom:1px solid #e2e8f0}
-header a{color:#334155}
-body{background:#f8fafc;color:#1e293b}
-.card{background:#ffffff;border:1px solid #e2e8f0}
-th{background:#f1f5f9}
-button{background:#2563eb}
-[data-theme="green"] header{border-bottom:2px solid #059669}
-[data-theme="green"] body{background:#f6faf8}
-[data-theme="green"] button{background:#059669}
-[data-theme="green"] th{background:#ecf7f1}
-[data-theme="dark"] body{background:#0f172a;color:#e2e8f0}
-[data-theme="dark"] header{background:#0f172a;color:#e2e8f0;border-bottom:1px solid #1e293b}
-[data-theme="dark"] header a{color:#cbd5e1}
-[data-theme="dark"] .card{background:#1e293b;border-color:#334155}
-[data-theme="dark"] th{background:#0f172a;color:#cbd5e1}
-[data-theme="dark"] td,[data-theme="dark"] th{border-color:#334155}
-[data-theme="dark"] input,[data-theme="dark"] select{background:#0f172a;color:#e2e8f0;border-color:#475569}
-[data-theme="dark"] button{background:#2563eb}
-</style>
-'''
-  from http.cookies import SimpleCookie as _SC2
-  _ck2=_SC2()
-  try:_ck2.load(self.headers.get('Cookie',''))
-  except Exception:pass
-  _theme=_ck2.get('genz-theme').value if _ck2.get('genz-theme') else 'default'
-  if _theme not in ('default','green','dark'):_theme='default'
-  return self.send('<!doctype html><html data-theme="'+_theme+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title>'+css+'</head><body><header><strong>GENZ | Platform Super Admin</strong><a href="/mfa/setup">Two-factor (MFA)</a> | <label>Theme <select id="genz-theme" aria-label="Site theme"><option value="default">Default</option><option value="green">Green</option><option value="dark">Dark</option></select></label> <a href="/logout">Sign out</a></header><main><h1>'+esc(title)+'</h1>'+body+'</main><script>var _ts=document.getElementById("genz-theme");if(_ts){_ts.value=document.documentElement.dataset.theme||"default";_ts.addEventListener("change",function(){document.documentElement.dataset.theme=this.value;document.cookie="genz-theme="+this.value+";path=/;max-age=31536000;SameSite=Lax";});}</script></body></html>')
+  css='''<style>*{box-sizing:border-box}body{margin:0;background:#eef4fb;color:#10233d;font:15px system-ui}header{background:linear-gradient(110deg,#061c43,#065eb4);color:white;padding:20px 5%;display:flex;justify-content:space-between}header a{color:white}main{max-width:1200px;margin:auto;padding:28px 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 22px #1235a018;margin:16px 0}.metric{font-size:29px;font-weight:800;color:#0858a9}label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:11px;border:1px solid #aabdd4;border-radius:9px}button{border:0;background:#075bc0;color:white;padding:10px 15px;border-radius:9px;cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px;text-align:left;border-bottom:1px solid #e2eaf3}th{background:#eaf3ff}.scroll{overflow:auto}.actions{display:flex;gap:6px;align-items:center}.actions select{width:auto}.actions form{display:flex;gap:5px}.hint{color:#567}.metric-link{display:block;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}.metric-link:hover{transform:translateY(-4px);box-shadow:0 14px 28px #075bc033}.metric-link:focus-visible{outline:3px solid #0aa8dc;outline-offset:3px}</style>'''
+  return self.send('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title>'+css+'</head><body><header><strong>GENZ | Platform Super Admin</strong><a href="/mfa/setup">Two-factor (MFA)</a> | <a href="/logout">Sign out</a></header><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>')
  def do_GET(self):
   if self.path=='/logout':
    from http.cookies import SimpleCookie as _SC
@@ -195,8 +169,8 @@ button{background:#2563eb}
        c.execute('INSERT INTO tenant_subscriptions(tenant_id,plan,status,contact_email,created_at,renewal_date) VALUES(?,?,?,?,?,?)',(tid,plan,'active',email,app.now(),expiry))
        uid=c.execute('INSERT INTO users(tenant_id,username,role,password,active,recovery_email,email_verified) VALUES(?,?,?,?,0,?,0)',(tid,admin,'admin',app.hashpw(secrets.token_urlsafe(32)),email)).lastrowid
        c.execute('INSERT INTO tenant_invitations(tenant_id,user_id,token_hash,expires_at,created_at) VALUES(?,?,?,?,?)',(tid,uid,digest,int(time.time())+86400,app.now()))
-       for kind in app.industry_pack(industry if fn=='platform_dashboard.py' else args.industry)['asset_types']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
-       for loc in app.industry_pack(industry if fn=='platform_dashboard.py' else args.industry)['locations']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
+       for kind in ['Computer','Printer','Server','Network','POS','Television','Other']:c.execute('INSERT OR IGNORE INTO asset_types(tenant_id,name) VALUES(?,?)',(tid,kind))
+       for loc in ['Main office','IT Department']:c.execute('INSERT OR IGNORE INTO asset_locations(tenant_id,name) VALUES(?,?)',(tid,loc))
        for service in TEMPLATES[industry]:c.execute('INSERT INTO service_catalogue(tenant_id,service_name,description) VALUES(?,?,?)',(tid,service,'Industry starter service'))
        c.execute('INSERT INTO tenant_provisioning(tenant_id,template,provisioned_at) VALUES(?,?,?)',(tid,industry,app.now()))
        c.execute('INSERT INTO platform_audit(tenant_id,action,detail,at) VALUES(?,?,?,?)',(tid,'tenant_provisioned',industry+' / '+plan,app.now()))

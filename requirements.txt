@@ -1,7 +1,5 @@
 # SQLite mode uses only the Python standard library.
 # Postgres mode (GENZ_DATABASE_URL set) requires:
 psycopg[binary]>=3.1
-# Timezone database for zoneinfo on Windows (no-op on Linux/macOS):
-tzdata>=2024.1
 # Optional, only for XLSX inventory import:
 # openpyxl
