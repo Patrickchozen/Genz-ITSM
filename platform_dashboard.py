@@ -63,18 +63,26 @@ class H(BaseHTTPRequestHandler):
   except:return None
  def csrf(self):return '<input type="hidden" name="csrf" value="'+esc(self.session()[0])+'">'
  def page(self,title,body):
-  css='''<style>*{box-sizing:border-box}body{margin:0;background:#2c5e96;color:#11233c;font:15px system-ui}header{background:linear-gradient(110deg,#101f39,#2a5d90);color:white;padding:20px 5%;display:flex;justify-content:space-between}header a{color:white}main{max-width:1200px;margin:auto;padding:28px 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 22px #1235a018;margin:16px 0}.metric{font-size:29px;font-weight:800;color:#285889}label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:11px;border:1px solid #aabdd4;border-radius:9px}button{border:0;background:#2c5d96;color:white;padding:10px 15px;border-radius:9px;cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px;text-align:left;border-bottom:1px solid #e2eaf3}th{background:#2c5896}.scroll{overflow:auto}.actions{display:flex;gap:6px;align-items:center}.actions select{width:auto}.actions form{display:flex;gap:5px}.hint{color:#567}.metric-link{display:block;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}.metric-link:hover{transform:translateY(-4px);box-shadow:0 14px 28px #075bc033}.metric-link:focus-visible{outline:3px solid #2c7c96;outline-offset:3px}</style>
-[data-theme="green"] body{background:#eef7f1}
-[data-theme="green"] header{background:linear-gradient(110deg,#06281c,#0a6b48)}
-[data-theme="green"] button{background:#0a7a43}
-[data-theme="green"] th{background:#e0f2e7}
-[data-theme="dark"] body{background:#0a1120;color:#dbe7f5}
-[data-theme="dark"] header{background:linear-gradient(110deg,#04070f,#0a1626)}
-[data-theme="dark"] .card{background:#101a2c;color:#dbe7f5}
-[data-theme="dark"] th{background:#16263f;color:#cfe2ff}
-[data-theme="dark"] td,[data-theme="dark"] th{border-color:#22334e}
-[data-theme="dark"] input,[data-theme="dark"] select{background:#0b1424;color:#dbe7f5;border-color:#2c425f}
-[data-theme="dark"] button{background:#0f7a5c}
+  css='''<style>*{box-sizing:border-box}body{margin:0;background:#2c5e96;color:#11233c;font:15px system-ui}header{background:linear-gradient(110deg,#101f39,#2a5d90);color:white;padding:20px 5%;display:flex;justify-content:space-between}header a{color:white}main{max-width:1200px;margin:auto;padding:28px 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}.card{background:white;padding:22px;border-radius:16px;box-shadow:0 4px 22px #1235a018;margin:16px 0}.metric{font-size:29px;font-weight:800;color:#285889}label{display:block;font-weight:600;margin-top:12px}input,select{width:100%;padding:11px;border:1px solid #aabdd4;border-radius:9px}button{border:0;background:#2c5d96;color:white;padding:10px 15px;border-radius:9px;cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:12px;text-align:left;border-bottom:1px solid #e2eaf3}th{background:#2c5896}.scroll{overflow:auto}.actions{display:flex;gap:6px;align-items:center}.actions select{width:auto}.actions form{display:flex;gap:5px}.hint{color:#567}.metric-link{display:block;text-decoration:none;color:inherit;transition:transform .15s,box-shadow .15s}.metric-link:hover{transform:translateY(-4px);box-shadow:0 14px 28px #075bc033}.metric-link:focus-visible{outline:3px solid #2c7c96;outline-offset:3px}
+header{background:#ffffff;color:#0f172a;border-bottom:1px solid #e2e8f0}
+header a{color:#334155}
+body{background:#f8fafc;color:#1e293b}
+.card{background:#ffffff;border:1px solid #e2e8f0}
+th{background:#f1f5f9}
+button{background:#2563eb}
+[data-theme="green"] header{border-bottom:2px solid #059669}
+[data-theme="green"] body{background:#f6faf8}
+[data-theme="green"] button{background:#059669}
+[data-theme="green"] th{background:#ecf7f1}
+[data-theme="dark"] body{background:#0f172a;color:#e2e8f0}
+[data-theme="dark"] header{background:#0f172a;color:#e2e8f0;border-bottom:1px solid #1e293b}
+[data-theme="dark"] header a{color:#cbd5e1}
+[data-theme="dark"] .card{background:#1e293b;border-color:#334155}
+[data-theme="dark"] th{background:#0f172a;color:#cbd5e1}
+[data-theme="dark"] td,[data-theme="dark"] th{border-color:#334155}
+[data-theme="dark"] input,[data-theme="dark"] select{background:#0f172a;color:#e2e8f0;border-color:#475569}
+[data-theme="dark"] button{background:#2563eb}
+</style>
 '''
   from http.cookies import SimpleCookie as _SC2
   _ck2=_SC2()

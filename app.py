@@ -415,33 +415,49 @@ main details{border:1px solid #2c5f96;border-radius:10px;padding:11px 14px;margi
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media print{header{display:none!important}body{background:#fff}.card{box-shadow:none!important;break-inside:avoid}main{margin:0;max-width:none}table{min-width:0}}
 
+
+/* GENZ_THEMES: default light modern; [data-theme=green] soft green; [data-theme=dark] soft dark */
+:root{--navy:#0f172a;--blue:#2563eb;--cyan:#0d9488;--ink:#1e293b;--muted:#64748b;--border:#e2e8f0}
+body{background:#f8fafc!important;color:#1e293b}
+header{background:#ffffff!important;color:#0f172a;border-bottom:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+header nav>a,header nav>details>summary{color:#334155!important}
+header nav>a:hover,header nav>details>summary:hover{background:#f1f5f9}
+header .genz-brand img{filter:none}
+main>h1{color:#0f172a}
+.card{background:#ffffff;border-color:#e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+.card h2,.card h3{color:#0f172a}
+button,.btn{background:#2563eb;border-color:#1d4ed8;box-shadow:none}
+main a{color:#2563eb}
+th{background:#f1f5f9;color:#334155}
+.pill{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+[data-theme="green"]{--blue:#059669;--cyan:#0d9488;--border:#d7e8dd}
+[data-theme="green"] body{background:#f6faf8!important}
+[data-theme="green"] header{background:#ffffff!important;border-bottom:2px solid #059669}
+[data-theme="green"] header nav>a,[data-theme="green"] header nav>details>summary{color:#14532d!important}
+[data-theme="green"] button,.btn{background:#059669;border-color:#047857}
+[data-theme="green"] main a{color:#047857}
+[data-theme="green"] th{background:#ecf7f1}
+[data-theme="green"] .pill{background:#e7f6ee;color:#065f46;border-color:#a7d8c2}
+[data-theme="dark"]{--ink:#e2e8f0;--muted:#94a3b8;--border:#334155;--blue:#60a5fa;--cyan:#2dd4bf;--navy:#f1f5f9}
+[data-theme="dark"] body{background:#0f172a!important;color:#e2e8f0}
+[data-theme="dark"] header{background:#0f172a!important;border-bottom:1px solid #1e293b}
+[data-theme="dark"] header nav>a,[data-theme="dark"] header nav>details>summary{color:#cbd5e1!important}
+[data-theme="dark"] .card{background:#1e293b;border-color:#334155}
+[data-theme="dark"] .card h2,[data-theme="dark"] .card h3,[data-theme="dark"] main>h1{color:#f1f5f9}
+[data-theme="dark"] table{background:#1e293b}
+[data-theme="dark"] th{background:#0f172a;color:#cbd5e1}
+[data-theme="dark"] td,[data-theme="dark"] th{border-color:#334155}
+[data-theme="dark"] tr:nth-child(even) td{background:#16233a}
+[data-theme="dark"] tr:hover td{background:#24344d}
+[data-theme="dark"] input,select,textarea{background:#0f172a;color:#e2e8f0;border-color:#475569}
+[data-theme="dark"] .muted{color:#94a3b8}
+[data-theme="dark"] .pill{background:#064e3b;color:#a7f3d0;border-color:#065f46}
+[data-theme="dark"] button,.btn{background:#2563eb;border-color:#1d4ed8}
+[data-theme="dark"] main a{color:#93c5fd}
+[data-theme="dark"] .err{color:#fecaca;background:#450a0a}
+header select#genz-theme{background:#ffffff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:4px 6px}
+[data-theme="dark"] header select#genz-theme{background:#1e293b;color:#e2e8f0;border-color:#475569}
 </style>
-/* GENZ_THEMES green + dark overrides (default = blue) */
-[data-theme="green"]{--navy:#0f3429;--blue:#2c966f;--cyan:#2c9644;--border:#cfe6d8}
-[data-theme="green"] body{background:radial-gradient(circle at 92% 0%,#dcf5e6,transparent 32%),linear-gradient(145deg,#f0f9f3,#e5f4ec 55%,#f7fcf9)}
-[data-theme="green"] header{background:linear-gradient(110deg,#06281c,#0a4d33 75%,#0d6b48)}
-[data-theme="green"] main a{color:#0b6b3a}
-[data-theme="green"] button,.btn{background:linear-gradient(100deg,#0a7a43,#0d9d63);border-color:#0b6b3a}
-[data-theme="green"] th{background:#e0f2e7}
-[data-theme="green"] .pill{background:#dcf5e6;color:#0b6b3a;border-color:#a8ddc0}
-[data-theme="green"] input:focus,select:focus,textarea:focus{border-color:#1a9e61;box-shadow:0 0 0 4px #1a9e6122}
-[data-theme="dark"]{--ink:#dbe7f5;--muted:#93a7c4;--border:#263650;--blue:#4da3ff;--cyan:#35d0ba;--navy:#050b14}
-[data-theme="dark"] body{background:#0a1120;color:#dbe7f5}
-[data-theme="dark"] header{background:linear-gradient(110deg,#04070f,#0a1626)}
-[data-theme="dark"] .card{background:#101a2c;border-color:#263650}
-[data-theme="dark"] .card h2,[data-theme="dark"] .card h3,[data-theme="dark"] main>h1{color:#e8f2ff}
-[data-theme="dark"] table{background:#0f1930}
-[data-theme="dark"] th{background:#16263f;color:#cfe2ff}
-[data-theme="dark"] td,[data-theme="dark"] th{border-color:#22334e}
-[data-theme="dark"] tr:nth-child(even) td{background:#0c1526}
-[data-theme="dark"] tr:hover td{background:#14263f}
-[data-theme="dark"] input,select,textarea{background:#0b1424;color:#dbe7f5;border-color:#2c425f}
-[data-theme="dark"] .pill{background:#123324;color:#7fe3b0;border-color:#1e5c3f}
-[data-theme="dark"] .muted{color:#93a7c4}
-[data-theme="dark"] main details{background:#0d1728;border-color:#263650}
-[data-theme="dark"] .err{color:#ffb3c0;background:#3a1620}
-[data-theme="dark"] button,.btn{background:linear-gradient(100deg,#14665a,#0f7a5c);border-color:#0a5c44}
-[data-theme="dark"] .dash-actions a{background:#101a2c;color:#9fd8ff;border-color:#263650}
 '''
 def donut(title,counts,colors,links):
  total=sum(counts.values());pos=0;stops=[]
